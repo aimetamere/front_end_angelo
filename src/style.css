@@ -7,6 +7,14 @@
 }
 
 @font-face {
+  font-family: 'Cormorant Garamond';
+  src: url('/font/Cormorant_Garamond/static/CormorantGaramond-BoldItalic.ttf') format('truetype');
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
   font-family: 'Jost';
   src: url('/font/Jost/Jost-VariableFont_wght.ttf') format('truetype');
   font-weight: 100 900;
@@ -14,7 +22,17 @@
   font-display: swap;
 }
 
+/* A dark, aged dining room: brown and cream only. The photographs carry the colour. */
 :root {
+  --color-soil: #1a120e; /* page ground, the darkest brown */
+  --color-bark: #2c211b; /* raised panels, the menu */
+  --color-umber: #5c4033; /* rules; labels on cream */
+  --color-brass: #a68456; /* the one accent: numbers, focus rings, small rules */
+  --color-paper: #e7d7c3; /* text on dark */
+  --color-paper-deep: #cbb89a; /* secondary text */
+  --color-ink: #1c1410; /* text on a cream panel */
+
+  /* Team colours only: the team API picks one per card. The page chrome never uses them. */
   --color-olive: #a6a57a;
   --color-sage: #c4d1c6;
   --color-cream: #e4d9c5;
@@ -22,6 +40,17 @@
 
   --font-title: 'Cormorant Garamond', Georgia, serif;
   --font-body: 'Jost', system-ui, sans-serif;
+
+  /* One motion language: every transition on the site uses these. Stagger is always 70ms. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 0.25s; /* hover colour, small state changes */
+  --dur: 0.6s; /* reveals, the menu masks, the column sneak look */
+  --dur-slow: 0.9s; /* the loader exit, large photo wipes */
+  --stagger: 70ms;
+
+  --bar: 3.75rem;
+  --gutter: clamp(1.25rem, 6vw, 6rem);
 }
 
 *,
@@ -37,35 +66,54 @@ textarea {
   font: inherit;
 }
 
-/* Height of the mobile browser bars that slide away (0 on desktop): the large viewport minus the
-   small one. Full-screen story panels are deliberately the large height, so their bottom edge
-   stays hidden behind Safari's bar; anything that must stay visible is lifted by this much. */
-:root {
-  --toolbar: calc(100lvh - 100svh);
-}
-
 html {
-  scroll-behavior: smooth;
-  /* Cream behind the story: a missed seam matches the intro instead of flashing white. */
-  background: var(--color-cream);
+  /* The dark ground runs everywhere, under Safari's bars too: never a cream band. */
+  background: var(--color-soil);
+  color-scheme: dark;
   /* Vertical scrolling and pinch-zoom only: a sideways nudge on a photo never steals the
      vertical gesture. No overscroll-behavior here, so the iOS rubber-band stays. */
   touch-action: pan-y pinch-zoom;
 }
 
-/* Phones get no reserved gutter beside the full-bleed panels. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Lenis drives scrolling once it is on; native smooth scrolling would fight it. */
+html.lenis {
+  scroll-behavior: auto;
+}
+
 @media (min-width: 768px) {
   html {
     scrollbar-gutter: stable;
   }
 }
 
+html.menu-open {
+  overflow: hidden;
+}
+
 body {
   margin: 0;
   font-family: var(--font-body);
+  font-size: 1.05rem;
   font-weight: 400;
-  color: #1a1a1a;
-  background: var(--color-cream);
+  line-height: 1.5;
+  color: var(--color-paper);
+  background: var(--color-soil);
+}
+
+::selection {
+  background: var(--color-brass);
+  color: var(--color-soil);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brass);
+  outline-offset: 3px;
 }
 
 h1,
@@ -73,464 +121,517 @@ h2,
 h3 {
   font-family: var(--font-title);
   font-weight: 700;
-  color: var(--color-olive);
+  color: var(--color-paper);
 }
 
+/* The label voice: chapter names, captions, the menu, small links. */
+.label-link,
+.chapter-head,
+
+.plate figcaption,
+.site-footer-links a,
 .subtitle {
   font-family: var(--font-body);
+  font-size: 0.8rem;
   font-weight: 500;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  letter-spacing: 0.1em;
 }
 
-.site-header {
-  --header-bg: var(--color-olive);
-  --header-fg: #fff;
-  --header-logo-filter: none;
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
 
-  /* Mobile: flush with the top edge, no gap, no rounding. */
-  position: sticky;
-  top: 0;
+/* ------------------------------------------------------------------ */
+/* Bar, wordmark, menu                                                 */
+/* ------------------------------------------------------------------ */
+
+.site-header {
+  position: fixed;
+  inset: 0 0 auto;
   z-index: 60;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin: 0;
-  /* Phones: a 72px bar (0.75rem + 3rem logo + 0.75rem), as deployed. */
-  padding: 0.75rem 1rem;
-  border-radius: 0;
-  background: var(--header-bg);
-  color: var(--header-fg);
-  transition:
-    background-color 0.45s ease,
-    color 0.45s ease;
+  gap: 1rem;
+  height: calc(var(--bar) + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) var(--gutter) 0;
+  border-bottom: 1px solid rgb(92 64 51 / 55%);
+  background: var(--color-soil);
+  color: var(--color-paper);
 }
 
-/* Desktop: flush with the very top too, just more side room. */
-@media (min-width: 768px) {
-  .site-header {
-    padding: 0.75rem 1.5rem;
-  }
-}
-
-/* Desktop: the header takes the colour of the section under it (see header-theme.ts). */
-.site-header[data-theme='cream'],
-.site-header[data-theme='sage'],
-.site-header[data-theme='blue'],
-.site-header[data-theme='white'] {
-  --header-fg: #2a2a20;
-  --header-logo-filter: brightness(0) opacity(0.85);
-}
-
-.site-header[data-theme='cream'] {
-  --header-bg: var(--color-cream);
-}
-
-.site-header[data-theme='sage'] {
-  --header-bg: var(--color-sage);
-}
-
-.site-header[data-theme='blue'] {
-  --header-bg: var(--color-pastel-blue);
-}
-
-.site-header[data-theme='white'] {
-  --header-bg: #fff;
-}
-
-.site-header[data-theme='dark'] {
-  --header-bg: #1a1a1a;
-  --header-fg: var(--color-cream);
-}
-
-/* Desktop: no container. The logo, the language switch and the menu button float over the
-   page in the colours of the section underneath; the empty bar lets clicks through. */
-@media (min-width: 768px) {
-  .site-header {
-    background: transparent;
-    pointer-events: none;
-  }
-
-  .site-header > * {
-    pointer-events: auto;
-  }
-}
-
-/* Very narrow phones: slightly tighter spacing. */
-@media (max-width: 379px) {
-  .site-header {
-    gap: 0.5rem;
-    padding: 0.75rem;
-  }
-}
-
-.site-header-logo {
-  display: block;
-}
-
-.site-header-logo img {
-  display: block;
-  /* Phones 3rem (a 72px bar), desktop 3.75rem. --header-clear in .story follows the bar. */
-  height: 3rem;
-  width: auto;
-  filter: var(--header-logo-filter);
-  transform-origin: left center;
-  transition:
-    filter 0.45s ease,
-    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* Desktop homepage: large enough for “By Angelo” to read (about 150px tall). The team page has
-   its heading close under the header, so it keeps a smaller first-screen logo. */
-@media (min-width: 768px) {
-  .site-header-logo img {
-    height: 3.75rem;
-    transform-origin: left top;
-  }
-
-  /* First screen: the logo is larger, then settles to its normal size as soon as the page
-     scrolls. A scale, so the bar keeps its height and nothing below moves. Desktop only; on
-     phones the logo keeps one size. */
-  .site-header.is-top .site-header-logo img {
-    transform: scale(2.5);
-  }
-
-  body[data-page='team'] .site-header.is-top .site-header-logo img {
-    transform: scale(1.6);
-  }
-}
-
-.menu-bars {
-  --bar-height: 4px;
-  --bar-gap: 11px;
-  --bar-duration: 0.35s;
-  --bar-easing: cubic-bezier(0.5, -0.35, 0.35, 1.5);
-
-  position: relative;
-  display: block;
+.wordmark {
+  display: inline-flex;
   flex-shrink: 0;
-  width: 40px;
-  height: calc(var(--bar-height) * 3 + var(--bar-gap) * 2);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  cursor: pointer;
 }
 
-.drawer-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  /* No dimming: the page stays as it is. The layer only catches a click outside to close. */
-  background: transparent;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.55s cubic-bezier(0.32, 0.72, 0, 1);
+/* The logo file is white: it is used as a mask and painted in paper. */
+.wordmark-mark {
+  display: block;
+  height: 2.5rem;
+  aspect-ratio: 733 / 511;
+  background: var(--color-paper);
+  -webkit-mask: url('/logo_white.png') center / contain no-repeat;
+  mask: url('/logo_white.png') center / contain no-repeat;
 }
 
-.drawer-open .drawer-overlay {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-/* The menu comes out of the three-line button, toward the left, at every width. The clip's
-   top-right corner is the button (measured in header.ts): right edge on the button's right
-   edge, first line centred on the button. Above the header bar so that first line shows. */
-.drawer-clip {
-  position: fixed;
-  top: calc(var(--menu-top, 2.25rem) - 22px);
-  right: var(--menu-right, 1rem);
-  z-index: 61;
-  width: min(46rem, var(--menu-room, calc(100vw - 2rem)));
-  overflow: hidden;
-  pointer-events: none;
-}
-
-/* No card: transparent, no shadow, no corners. Closed it waits just past the button
-   (translateX(100%)), open it sits with its right edge on the button. Only transform moves. */
-.drawer {
-  max-height: calc(100dvh - var(--menu-top, 2.25rem));
-  overflow-y: auto;
-  /* The button's own width stays free, so the words end just left of the three lines. */
-  padding: 0 calc(var(--menu-button, 40px) + 1rem) 0.25rem 0;
-  color: var(--menu-fg, #2a2a20);
-  transform: translateX(100%);
-  transform-origin: top right;
-  visibility: hidden;
-  pointer-events: none;
-  transition:
-    transform 0.55s cubic-bezier(0.32, 0.72, 0, 1),
-    visibility 0s linear 0.55s;
-}
-
-.drawer-open .drawer {
-  transform: translateX(0);
-  visibility: visible;
-  transition:
-    transform 0.55s cubic-bezier(0.32, 0.72, 0, 1),
-    visibility 0s;
-}
-
-/* One line, level with the button: Début · Contact · L'équipe, then the FR/EN switch next to
-   the button. Laid out from the button leftward; when a phone is too narrow for the whole line,
-   the switch keeps the button's line and the links run as one line just under it. Never
-   reaches the logo. */
-.drawer-inner {
+.site-header-actions {
   display: flex;
-  flex-direction: row-reverse;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-start;
-  gap: 0.25rem 1.5rem;
+  gap: clamp(0.9rem, 3vw, 2.25rem);
 }
 
-.drawer-inner > * {
-  pointer-events: auto;
-}
-
-.bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: var(--bar-height);
-  border-radius: calc(var(--bar-height) / 2);
-  background: currentColor;
-  opacity: 1;
-  transition: none var(--bar-duration) var(--bar-easing) 0s;
-}
-
-.bar--top {
-  bottom: calc(50% + var(--bar-gap) + var(--bar-height) / 2);
-  transition-property: bottom, margin, transform;
-  transition-delay: var(--bar-duration), 0s, 0s;
-}
-
-.bar--middle {
-  top: calc(50% - var(--bar-height) / 2);
-  transition-property: top, opacity;
-  transition-duration: var(--bar-duration), 0s;
-  transition-delay: calc(var(--bar-duration) * 1.3), calc(var(--bar-duration) * 1.3);
-}
-
-.bar--bottom {
-  top: calc(50% + var(--bar-gap) + var(--bar-height) / 2);
-  transition-property: top, transform;
-  transition-delay: 0s;
-}
-
-.drawer-open .site-header-toggle .bar--top {
-  bottom: calc(50% - var(--bar-gap) - var(--bar-height));
-  margin-bottom: calc(var(--bar-gap) + var(--bar-height) / 2);
-  transform: rotate(45deg);
-  transition-delay:
-    calc(var(--bar-duration) * 0.3),
-    calc(var(--bar-duration) * 1.3),
-    calc(var(--bar-duration) * 1.3);
-}
-
-.drawer-open .site-header-toggle .bar--middle {
-  top: calc(50% + var(--bar-gap));
-  opacity: 0;
-  transition-duration: var(--bar-duration), 0s;
-  transition-delay: 0s, var(--bar-duration);
-}
-
-.drawer-open .site-header-toggle .bar--bottom {
-  top: calc(50% - var(--bar-height) / 2);
-  transform: rotate(-45deg);
-  transition-delay: calc(var(--bar-duration) * 1.3), calc(var(--bar-duration) * 1.3);
-}
-
-.drawer-links {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  column-gap: 1.25rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-family: var(--font-body);
-  font-size: 1.05rem;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  overflow-wrap: anywhere;
-}
-
-/* Phones: the header row has no room for the whole line beside the logo, so the line runs just
-   under the bar, full width, on the bar's own olive, still sliding in from the button's side. */
-@media (max-width: 767px) {
-  .drawer-clip {
-    top: var(--menu-bar-bottom, 4.5rem);
-    right: 0;
-    width: 100%;
-  }
-
-  .drawer {
-    padding: 0.25rem 1rem 0.5rem;
-    background: var(--menu-bg, var(--color-olive));
-  }
-
-  .drawer-links {
-    column-gap: 1rem;
-    font-size: 0.9rem;
-  }
-}
-
-@media (min-width: 1024px) {
-  .drawer-links {
-    column-gap: 1.75rem;
-    font-size: 1.25rem;
-  }
-}
-
-.drawer-links a {
+.label-link {
   position: relative;
   display: inline-flex;
   align-items: center;
-  /* Same height as the switch: one even line, and a comfortable tap target. */
   min-height: 44px;
-  gap: 0.5rem;
-  color: inherit;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-paper);
   text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.drawer-links a::after {
+/* A thin brass rule under the word on hover. */
+.label-link::after {
   content: '';
   position: absolute;
-  bottom: 0;
+  right: 0;
+  bottom: 0.7rem;
   left: 0;
-  height: 2px;
-  width: 100%;
-  background: currentColor;
+  height: 1px;
+  background: var(--color-brass);
   transform: scaleX(0);
-  transform-origin: bottom right;
-  transition: transform 0.3s cubic-bezier(0.65, 0.05, 0.36, 1);
+  transform-origin: left;
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
-.drawer-links a:hover::after,
-.drawer-links a:focus-visible::after {
+.label-link:hover::after,
+.label-link[aria-current='page']::after {
   transform: scaleX(1);
-  transform-origin: bottom left;
 }
 
-/* Reduced motion: no slide. The words are simply shown next to the button, or hidden. */
-@media (prefers-reduced-motion: reduce) {
-  .drawer,
-  .drawer-open .drawer {
-    transform: none;
-    transition: none;
+/* FR/EN switch, in cream and brass. French = left/off, English = right/on. */
+.lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-paper);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lang-toggle-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  width: 4.5rem;
+  height: 1.9rem;
+  border: 1px solid var(--color-umber);
+}
+
+.lang-toggle-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc(50% - 2px);
+  background: var(--color-brass);
+  opacity: 0.35;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.lang-toggle[aria-checked='true'] .lang-toggle-thumb {
+  transform: translateX(100%);
+}
+
+.lang-toggle-label {
+  position: relative;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-align: center;
+  color: var(--color-paper-deep);
+}
+
+.lang-toggle[aria-checked='false'] .lang-toggle-label--fr,
+.lang-toggle[aria-checked='true'] .lang-toggle-label--en {
+  color: var(--color-paper);
+}
+
+.lang-toggle:focus-visible {
+  outline: none;
+}
+
+.lang-toggle:focus-visible .lang-toggle-track {
+  outline: 2px solid var(--color-brass);
+  outline-offset: 3px;
+}
+
+/* Narrow phones: everything stays in the bar, a little tighter. */
+@media (max-width: 379px) {
+  .site-header-actions {
+    gap: 0.75rem;
+  }
+
+  .wordmark-mark {
+    height: 2.1rem;
+  }
+
+  .lang-toggle-track {
+    width: 3.9rem;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
-  .drawer-overlay,
-  .bar,
-  .drawer-open .site-header-toggle .bar,
-  .drawer-links a::after,
-  .site-header,
-  .site-header-logo img {
-    transition: none;
-  }
+/* The open menu: the four chapter title columns, black with cream hairlines, filling the screen.
+   One continuous movement: each column drags a black sheet behind it (::after), so the first
+   column's edge sweeps the page away in one stroke and the others glide in over that sheet, with
+   no gap opening between them. The stages overlap: names start rising while their column is
+   still settling, the extras follow on.
+   Closed pose: every column off the right edge, every name below its mask, the extras out.
+   Transitions on .is-open run the opening (--ease-out); the plain rules carry the closing, in
+   reverse (--ease-in-out). Durations and stagger are the site's tokens; header.ts waits for the
+   closing to end (names --dur-fast, then the columns from 0.15s, last first, --dur each). */
+.menu {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  color: var(--color-paper);
 }
 
-.site-footer {
-  /* Full width and flush at every size: no page ground shows around it. */
-  margin: 0;
-  padding: 2rem 1.5rem 1.25rem;
-  border-radius: 0;
-  background: var(--color-olive);
-  color: #fff;
+.menu[hidden] {
+  display: none;
 }
 
-/* Logo centred, links centred under it, copyright centred below. */
-.site-footer-inner {
+.menu-columns {
   display: flex;
+  height: 100%;
+}
+
+.menu-col {
+  --col-out: calc((3 - var(--i)) * var(--stagger) + 0.15s);
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
   flex-direction: column;
   align-items: center;
-  gap: 1.25rem;
+  justify-content: flex-end;
+  gap: 1.75rem;
+  min-width: 0;
+  padding: 2rem 0 5.5rem;
+  background: var(--color-soil);
+  color: var(--color-paper);
+  text-decoration: none;
+  transform: translate3d(100vw, 0, 0);
+  transition:
+    transform var(--dur) var(--ease-in-out) var(--col-out),
+    flex-grow var(--dur) var(--ease-out);
 }
 
-.site-footer-inner .site-footer-links {
-  justify-content: center;
+/* The black sheet each column drags behind it: later columns pass over it, never over the page. */
+.menu-col::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: 100vw;
+  background: var(--color-soil);
+  pointer-events: none;
 }
 
-.site-footer-logo img {
+.menu-col + .menu-col {
+  border-left: 1px solid rgb(231 215 195 / 40%);
+}
+
+.menu.is-open .menu-col {
+  transform: none;
+  transition:
+    transform var(--dur) var(--ease-out) calc(var(--i) * var(--stagger)),
+    flex-grow var(--dur) var(--ease-out);
+}
+
+/* The chapter's photograph, faint inside its column, on hover with a mouse. */
+.menu-col-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur) var(--ease-out);
+}
+
+/* The name reads upward; it rises into view from behind the mask. */
+.menu-col-mask {
+  position: relative;
   display: block;
-  height: 4rem;
-  width: auto;
+  overflow: hidden;
+}
+
+.menu-col-word {
+  display: block;
+  font-family: var(--font-title);
+  font-size: clamp(3rem, 7vw, 7rem);
+  font-weight: 700;
+  line-height: 1.05;
+  white-space: nowrap;
+  -webkit-text-stroke: 0.03em currentColor;
+  paint-order: stroke fill;
+  writing-mode: vertical-rl;
+  transform: translateY(100%) rotate(180deg);
+  transition: transform var(--dur-fast) var(--ease-in-out) calc((3 - var(--i)) * var(--stagger) / 2);
+}
+
+.menu-col--italic .menu-col-word {
+  font-style: italic;
+}
+
+.menu.is-open .menu-col-word {
+  transform: rotate(180deg);
+  /* Each name rises as its column lands. */
+  transition: transform var(--dur) var(--ease-out) calc(var(--i) * var(--stagger) + 0.35s);
+}
+
+.menu-col-tag {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  color: var(--color-brass);
+}
+
+/* Fermer at the top right, L'équipe and Contact at the bottom: in after the names, out first. */
+.menu-extra {
+  position: absolute;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.menu.is-open .menu-extra {
+  opacity: 1;
+  transition: opacity var(--dur) var(--ease-out) 0.8s;
+}
+
+.menu-close {
+  top: calc(1.25rem + env(safe-area-inset-top));
+  right: var(--gutter);
+  padding: 0.5rem 0;
+  border: 0;
+  background: none;
+  color: var(--color-paper);
+  cursor: pointer;
+}
+
+.menu-more {
+  bottom: calc(1.75rem + env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  gap: 2.25rem;
+  transform: translateX(-50%);
+}
+
+.menu-more a {
+  color: var(--color-paper);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .menu-col:hover,
+  .menu-col:focus-visible {
+    flex-grow: 1.4;
+  }
+
+  .menu-col:hover .menu-col-photo,
+  .menu-col:focus-visible .menu-col-photo {
+    opacity: 0.25;
+  }
+}
+
+/* Below 1024px: four full-width rows, the name horizontal, still masked in. */
+@media (max-width: 1023.98px) {
+  .menu-columns {
+    flex-direction: column;
+  }
+
+  .menu-col {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 var(--gutter);
+  }
+
+  .menu-col + .menu-col {
+    border-top: 1px solid rgb(231 215 195 / 40%);
+    border-left: 0;
+  }
+
+  /* Rows stack downward: each one drags its sheet below it. */
+  .menu-col::after {
+    top: 100%;
+    bottom: auto;
+    left: 0;
+    width: 100%;
+    height: 100vh;
+  }
+
+  .menu-col-word {
+    font-size: clamp(2.5rem, 11vw, 4.5rem);
+    writing-mode: horizontal-tb;
+    transform: translateY(100%);
+  }
+
+  .menu.is-open .menu-col-word {
+    transform: none;
+  }
+
+  .menu-more {
+    bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Footer                                                              */
+/* ------------------------------------------------------------------ */
+
+.site-footer {
+  padding: 4.5rem var(--gutter) calc(2rem + env(safe-area-inset-bottom));
+  border-top: 1px solid rgb(92 64 51 / 70%);
+  background: var(--color-soil);
+  color: var(--color-paper-deep);
+}
+
+.site-footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2rem;
+}
+
+.site-footer-logo .wordmark-mark {
+  height: 4.5rem;
 }
 
 .site-footer-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem 1.5rem;
+  gap: 0.5rem 2.25rem;
   margin: 0;
   padding: 0;
   list-style: none;
-  font-family: var(--font-body);
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
 }
 
 .site-footer-links a {
-  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-paper);
   text-decoration: none;
 }
 
 .site-footer-links a:hover,
-.site-footer-links a:focus-visible {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+.site-footer-links a[aria-current='page'] {
+  color: var(--color-brass);
 }
 
-/* Legal notice and privacy (Swiss nLPD / nDSG): marked as in preparation for now. */
+.site-footer-base {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-top: 3rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgb(92 64 51 / 55%);
+  font-size: 0.85rem;
+}
+
 .site-footer-legal {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.25rem 1.5rem;
-  margin: 1.5rem 0 0;
+  gap: 0.5rem 2rem;
+  margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.8125rem;
-  text-align: center;
-  opacity: 0.85;
 }
 
 .site-footer-legal-status {
-  font-style: italic;
+  color: var(--color-brass);
 }
 
 .site-footer-copy {
-  margin: 1rem 0 0;
-  padding-top: 1rem;
-  border-top: 1px solid rgb(255 255 255 / 35%);
-  font-size: 0.875rem;
-  text-align: center;
+  margin: 0;
 }
+
+/* The homepage ends on the contact form: its footer is a compact strip at the bottom of that
+   section, the last thing on the page. */
+.contact-footer {
+  margin: 5rem calc(-1 * var(--gutter)) 0;
+  padding: 2rem var(--gutter) calc(1.5rem + env(safe-area-inset-bottom));
+  border-top: 1px solid rgb(231 215 195 / 45%);
+}
+
+.contact-footer .site-footer-logo .wordmark-mark {
+  height: 2.25rem;
+}
+
+.contact-footer .site-footer-base {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+}
+
+.contact-footer :is(.site-footer-legal, .site-footer-copy) {
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* ------------------------------------------------------------------ */
+/* Team page                                                           */
+/* ------------------------------------------------------------------ */
 
 main {
   min-height: 100vh;
 }
 
+.team-page {
+  padding-top: var(--bar);
+}
+
 .team {
-  max-width: 1280px;
+  max-width: 80rem;
   margin: 0 auto;
-  padding: 4rem 1.5rem;
+  padding: 5rem var(--gutter) 6rem;
 }
 
 .team > h1 {
-  margin: 0 0 2.5rem;
-  font-size: 2.5rem;
-  text-align: center;
+  margin: 0 0 3rem;
+  font-size: clamp(2.75rem, 1rem + 6vw, 7.5rem);
+  line-height: 0.95;
 }
 
 .team-grid {
@@ -543,10 +644,10 @@ main {
   position: relative;
   height: 450px;
   overflow: hidden;
-  border: 1px solid #e5e5e5;
+  border: 1px solid var(--color-umber);
   border-radius: 6px;
-  background: #fff;
-  color: #1a1a1a;
+  background: var(--color-bark);
+  color: var(--color-ink);
   outline-offset: 3px;
 }
 
@@ -566,8 +667,8 @@ main {
   height: 100%;
   object-fit: cover;
   border-radius: 6px;
-  transform: scale(1.05);
-  transition: transform 0.3s;
+  transform: scale(1.04);
+  transition: transform var(--dur) var(--ease-out);
 }
 
 .team-card-details {
@@ -581,12 +682,12 @@ main {
   border-radius: 6px;
   background: var(--card-color);
   opacity: 0;
-  transition: opacity 0.3s;
+  transition: opacity var(--dur) var(--ease-out);
 }
 
 .team-card-details-content {
   transform: translateY(2.5rem);
-  transition: transform 0.3s;
+  transition: transform var(--dur) var(--ease-out);
 }
 
 .team-card-details-content > * + * {
@@ -599,8 +700,8 @@ main {
   gap: 0.25rem;
   padding: 0.5rem;
   border-radius: 6px;
-  background: #1a1a1a;
-  color: #fff;
+  background: var(--color-ink);
+  color: var(--color-paper);
   text-decoration: none;
 }
 
@@ -618,8 +719,8 @@ main {
   border-bottom-right-radius: 6px;
   background: linear-gradient(to top, var(--card-color), transparent);
   transition:
-    opacity 0.3s,
-    bottom 0.3s;
+    opacity var(--dur) var(--ease-out),
+    bottom var(--dur) var(--ease-out);
 }
 
 .team-card-caption .subtitle {
@@ -643,46 +744,16 @@ main {
   opacity: 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .team-card-photo,
-  .team-card-details,
-  .team-card-details-content,
-  .team-card-caption {
-    transition: none;
-  }
-}
-
 /* ------------------------------------------------------------------ */
-/* Story                                                               */
+/* Loader                                                              */
 /* ------------------------------------------------------------------ */
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-/* Page loader: covers everything (header is z-index 60) until the first screen is ready. */
+/* Page loader: covers everything (header is z-index 60) until the first screen is ready. The
+   page is built and composed underneath, never hidden or shifted, so nothing moves when it is
+   uncovered. Scrolling is locked until the overlay has gone (loader.ts). */
 html.is-loading,
 body.is-loading {
   overflow: hidden;
-}
-
-html.is-loading :is(.site-header, main, .site-footer) {
-  opacity: 0;
-  transform: translateY(16px);
-}
-
-html.is-revealing :is(.site-header, main, .site-footer) {
-  transition:
-    opacity 600ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .page-loader {
@@ -691,16 +762,88 @@ html.is-revealing :is(.site-header, main, .site-footer) {
   z-index: 100;
   display: grid;
   place-items: center;
-  background: var(--color-olive);
-  transition:
-    opacity 600ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  background: var(--color-soil);
 }
 
-.page-loader.is-ready {
+/* The exit: the boxes fade, then the overlay lifts away upward. */
+.page-loader .loader {
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.page-loader.is-ready .loader {
   opacity: 0;
-  transform: scale(0.96);
+}
+
+.page-loader.is-lifting {
   pointer-events: none;
+  transform: translate3d(0, -100%, 0);
+  transition: transform var(--dur-slow) var(--ease-in-out);
+}
+
+/* A page-to-page visit: no boxes, only the lift. */
+.page-loader.is-quick .loader {
+  display: none;
+}
+
+/* The hero's entrance, once the lift uncovers it (loader.ts): À TABLE unmasks upward, the
+   signature 200ms later, the catering line 140ms after that, then the four title columns slide in
+   from the right edge, 70ms apart. html.hero-wait is the pose under the overlay. */
+html.hero-wait .frame-title {
+  clip-path: inset(100% -10% -10% -10%);
+  transform: translate3d(0, 0.12em, 0);
+}
+
+html.hero-wait :is(.frame-signature, .frame-tagline) {
+  opacity: 0;
+}
+
+html.hero-wait .frame-tagline {
+  transform: translate3d(0, 12px, 0);
+}
+
+html.hero-wait .title-cols .title-col {
+  translate: 100vw 0;
+}
+
+html.hero-in .frame-title {
+  clip-path: inset(-10%);
+  transition:
+    clip-path var(--dur) var(--ease-out),
+    transform var(--dur) var(--ease-out);
+}
+
+html.hero-in .frame-signature {
+  transition: opacity var(--dur) var(--ease-out) 0.2s;
+}
+
+html.hero-in .frame-tagline {
+  transition:
+    opacity var(--dur) var(--ease-out) 0.34s,
+    transform var(--dur) var(--ease-out) 0.34s;
+}
+
+html.hero-in .title-cols .title-col {
+  transition:
+    translate var(--dur) var(--ease-out) calc(0.5s + var(--i) * var(--stagger)),
+    clip-path var(--dur) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+/* Between the homepage and the team page: one cross-document fade. */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.45s;
+  animation-timing-function: var(--ease-out);
+}
+
+/* The language switch reloads the page: it first fades to the black ground (i18n.ts). */
+html.is-leaving body {
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
 }
 
 .loader {
@@ -715,7 +858,7 @@ html.is-revealing :is(.site-header, main, .site-footer) {
   position: absolute;
   display: block;
   box-sizing: border-box;
-  border: 16px solid #f5f5f5;
+  border: 16px solid var(--color-paper);
 }
 
 .loader .box1 {
@@ -913,392 +1056,999 @@ html.is-revealing :is(.site-header, main, .site-footer) {
   }
 }
 
-/* Lenis drives scrolling once it is on; native smooth scrolling would fight it. */
-html.lenis {
-  scroll-behavior: auto;
+
+/* ------------------------------------------------------------------ */
+/* The book: five numbered chapters                                    */
+/* ------------------------------------------------------------------ */
+
+.chapter {
+  position: relative;
 }
 
-.story {
-  --ink: #2a2a20;
-  --olive-ink: #5f5e3f;
-  /* Sticky header height: 72px on phones; 84px on desktop (set at the end of the file). */
-  --header-clear: 4.5rem;
-
-  overflow-x: clip;
+.chapter-content,
+.chapter--contact {
+  max-width: 96rem;
+  margin: 0 auto;
+  padding: 6rem var(--gutter) 5rem;
 }
 
-.story img {
+.chapter-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0 0 2.5rem;
+  color: var(--color-brass);
+}
+
+.chapter-rule {
+  width: 3rem;
+  height: 1px;
+  background: var(--color-brass);
+}
+
+.chapter-title,
+.chapter-line {
+  margin: 0;
+  /* Room for Cormorant's descenders inside the unmask. */
+  padding-block: 0.04em 0.1em;
+  font-family: var(--font-title);
+  font-size: clamp(2.75rem, 1rem + 6vw, 7.5rem);
+  font-weight: 700;
+  line-height: 0.95;
+  color: var(--color-paper);
+  text-wrap: balance;
+}
+
+.chapter-body + .chapter-line {
+  margin-top: 3.5rem;
+}
+
+.chapter-body {
+  max-width: 38rem;
+  margin: 1.5rem 0 0;
+  font-size: 1.05rem;
+  line-height: 1.5;
+  color: var(--color-paper-deep);
+  text-wrap: pretty;
+}
+
+.plate {
+  margin: 0;
+}
+
+.plate img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.plate--small {
+  justify-self: end;
+  width: min(64%, 26rem);
+}
+
+.plate figcaption {
+  max-width: 24rem;
+  margin-top: 0.9rem;
+  font-size: 0.72rem;
+  line-height: 1.7;
+  color: var(--color-brass);
+}
+
+.spread {
+  display: grid;
+  gap: 2.75rem;
+}
+
+.spread + .spread {
+  margin-top: 6rem;
+}
+
+.spread--turn .plate--small,
+.plate-row .plate--small:nth-child(2) {
+  justify-self: start;
+}
+
+.plate-row {
+  display: grid;
+  gap: 3rem;
+}
+
+@media (min-width: 768px) {
+  .spread {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 5vw;
+    row-gap: 4rem;
+    align-items: end;
+  }
+
+  .spread .chapter-head {
+    grid-column: 1 / -1;
+  }
+
+  .spread .chapter-line {
+    align-self: start;
+  }
+
+  .spread .plate--small {
+    width: min(100%, 28rem);
+  }
+
+  .spread--turn .chapter-line {
+    order: 1;
+  }
+
+  .plate-row {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3vw;
+    align-items: start;
+  }
+
+  .plate-row .plate--small {
+    width: 100%;
+  }
+
+  .plate-row .plate--small:nth-child(2) {
+    margin-top: 6rem;
+  }
+
+  .plate-row .plate--small:nth-child(3) {
+    margin-top: 2.5rem;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Hero: the photograph, the name centred, the signature, the line     */
+/* ------------------------------------------------------------------ */
+
+.frame-picture {
+  position: relative;
+  /* Static small-viewport height: it never changes while Safari's bar shows or hides. */
+  height: 100vh;
+  height: max(34rem, 100svh);
+  overflow: hidden;
+  color: var(--color-paper);
+}
+
+.frame-photo {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+}
+
+.frame-photo img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.story figure {
-  margin: 0;
-}
-
-/* Sticky cover panels: each sticks, a 100vh spacer gives it dwell time, the next covers it.
-   No transform, filter or overflow on .story-stack or .panel: those break position: sticky. */
-.story-stack {
-  position: relative;
-}
-
-/* Full-screen story blocks use one locked screen height (--screen, set once by
-   screen-height.ts) so a pinned panel never changes size while the iOS toolbar animates. It is
-   the large viewport, on purpose: the bottom edge sits behind Safari's bar, never in view.
-   100lvh is the value before the script runs. */
-.panel {
-  position: sticky;
-  top: 0;
-  display: grid;
-  place-items: center;
-  height: 100vh;
-  height: var(--screen, 100lvh);
-  min-height: 100vh;
-  min-height: var(--screen, 100lvh);
-  /* 2px overlap: the next block paints over it, so rounding can't open a 1px line. */
-  margin-bottom: -2px;
-  /* The bottom padding includes the toolbar's height (100lvh − 100svh, 0 where there is no
-     moving toolbar), so the text is centred in what is actually visible. */
-  padding: calc(var(--header-clear) + 2rem) 1.5rem calc(4rem + var(--toolbar, 0px));
-  text-align: center;
-}
-
-/* The scroll runway behind each pinned panel, painted the panel's colour: any shortfall
-   matches the panel instead of showing the page behind it. */
-.story-spacer {
-  min-height: 100vh;
-  min-height: var(--screen, 100lvh);
-  margin-bottom: -2px;
-}
-
-.panel--intro + .story-spacer {
-  /* The photo's veiled tone, so a toolbar shortfall under it never shows a light strip. */
-  background: #2b2822;
-}
-
-.panel--olive + .story-spacer {
-  background: var(--color-olive);
-}
-
-.panel--cream + .story-spacer {
-  background: var(--color-cream);
-}
-
-.panel--intro {
-  /* Runs under the sticky header so the photo fills the whole first screen. */
-  margin-top: calc(-1 * var(--header-clear));
-  background: #2b2822;
-  color: #fff;
-}
-
-/* The petits fours photo fills the first screen behind the text. */
-.panel-photo {
-  position: absolute;
-  inset: 0;
-}
-
-/* A dark veil, deepest behind the text and at the bottom (the “Défiler” cue), so the cream
-   title and white lines read cleanly over the busy photo at every size. */
-.panel-photo::after {
+/* A soft dark wash at the edges and behind the name, so the cream type always reads. */
+.frame-photo::after {
   content: '';
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 75% 55% at 50% 50%, rgb(20 18 14 / 45%), transparent 75%),
-    linear-gradient(rgb(20 18 14 / 45%), rgb(20 18 14 / 55%) 60%, rgb(20 18 14 / 70%));
+    radial-gradient(ellipse 60% 45% at 50% 50%, rgb(26 18 14 / 50%), rgb(26 18 14 / 0%)),
+    linear-gradient(to bottom, rgb(26 18 14 / 70%) 0%, rgb(26 18 14 / 0%) 22%, rgb(26 18 14 / 0%) 70%, rgb(26 18 14 / 80%) 100%),
+    linear-gradient(to right, rgb(26 18 14 / 55%) 0%, rgb(26 18 14 / 0%) 24%, rgb(26 18 14 / 0%) 76%, rgb(26 18 14 / 55%) 100%);
 }
 
-.panel-intro-text,
-.panel--intro .story-cue {
-  position: relative;
+/* Menu and Contact at the top of the hero (the page has no other header). */
+.frame-top {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(env(safe-area-inset-top) + 0.5rem) var(--gutter) 0;
+}
+
+/* The name, centred, the signature directly under it, then the catering line. */
+.frame-name {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
   z-index: 1;
-}
-
-.panel--intro .story-cue {
-  position: absolute;
-  color: #fff;
-}
-
-.panel--intro .story-cue-line {
-  background: rgb(255 255 255 / 35%);
-}
-
-.panel--intro .story-cue-line::after {
-  background: #fff;
-}
-
-/* Short phones (iPhone SE and smaller): keep room above the “Défiler” cue at the bottom. */
-@media (max-width: 767px) and (max-height: 700px) {
-  .panel--intro {
-    padding-top: calc(var(--header-clear) + 1rem);
-    padding-bottom: calc(5.5rem + var(--toolbar, 0px));
-  }
-
-  .panel--intro .panel-subline {
-    margin-top: 1rem;
-    font-size: 1rem;
-    line-height: 1.5;
-  }
-
-  .panel--intro .panel-subline + .panel-subline {
-    margin-top: 0.75rem;
-  }
-}
-
-.panel--intro h1 {
-  margin: 0;
-  /* Scales with the screen so “Contactez-nous” stays on one line down to 320px phones. */
-  font-size: clamp(2.5rem, 0.5rem + 11vw, 8rem);
-  line-height: 0.95;
-  color: var(--color-cream);
-  text-shadow: 0 2px 24px rgb(0 0 0 / 35%);
-}
-
-.panel--intro .panel-subline {
-  color: #fff;
-  text-shadow: 0 1px 10px rgb(0 0 0 / 45%);
-}
-
-.panel-subline {
-  /* A wide, airy measure: about 75 characters a line on desktop. */
-  max-width: 44rem;
-  margin: 1.5rem auto 0;
-  font-size: clamp(1.05rem, 0.95rem + 0.4vw, 1.25rem);
-  line-height: 1.75;
-  letter-spacing: 0.01em;
-  text-wrap: pretty;
-  /* Darker olive: plain olive on cream is too faint for body-size text. */
-  color: var(--olive-ink);
-}
-
-.panel-subline + .panel-subline {
-  margin-top: 1rem;
-}
-
-.panel--olive {
-  background: var(--color-olive);
-  color: #fff;
-}
-
-.panel--cream {
-  background: var(--color-cream);
-  color: var(--color-olive);
-}
-
-.story-cue {
-  position: absolute;
-  /* Clear of Safari's bottom bar: the panel itself runs on behind it. */
-  bottom: calc(2rem + var(--toolbar, 0px));
-  left: 50%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.75rem;
-  color: var(--olive-ink);
-  font-size: 0.8rem;
-  font-weight: 500;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  text-decoration: none;
-  transform: translateX(-50%);
+  padding-inline: var(--gutter);
+  transform: translateY(-50%);
 }
 
-.story-cue-line {
-  position: relative;
-  width: 1px;
-  height: 3rem;
-  overflow: hidden;
-  background: rgb(95 94 63 / 30%);
-}
-
-.story-cue-line::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  width: 1px;
-  height: 40%;
-  background: var(--olive-ink);
-  animation: cue-drop 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
-}
-
-@keyframes cue-drop {
-  from {
-    transform: translateY(-100%);
-  }
-  to {
-    transform: translateY(250%);
-  }
-}
-
-/* Beat text and reveals (each runs once, see setupReveals) */
-.beat-text {
-  /* Wide enough that each sentence breaks into a few long lines, not a tower of short ones;
-     balanced so no word is left alone on the last line. */
-  width: min(100%, 42rem);
-  text-wrap: balance;
+.frame-title {
   margin: 0;
   font-family: var(--font-title);
+  font-size: clamp(3.5rem, 17vw, 12rem);
   font-weight: 700;
-  font-size: clamp(2.75rem, 0.5rem + 5.5vw, 7rem);
-  line-height: 1;
+  line-height: 0.9;
+  text-align: center;
+  color: var(--color-paper);
+  white-space: nowrap;
+  text-shadow: 0 0 2.5rem rgb(26 18 14 / 45%);
 }
 
-.beat-text--a {
-  filter: blur(10px);
+/* The signature: in the file it is black strokes on a transparent ground. Inverted to light
+   strokes, then screened onto the photograph, so only the strokes show. */
+.frame-signature {
+  display: block;
+  width: 12rem;
+  height: auto;
+  margin-top: 0.5rem;
+  filter: invert(1) sepia(0.35) saturate(0.7);
+  mix-blend-mode: screen;
+  /* The file has a 1px light border on its edge; inverted, it would show as a hairline. */
+  clip-path: inset(1%);
+}
+
+.frame-tagline {
+  max-width: 32rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  line-height: 1.7;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--color-paper);
+  text-shadow: 0 0 1.5rem rgb(26 18 14 / 60%);
+}
+
+.frame-copy {
+  position: absolute;
+  right: 0;
+  bottom: 0.9rem;
+  left: 0;
+  z-index: 1;
+  margin: 0;
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+  text-align: center;
+  color: var(--color-paper-deep);
+}
+
+@media (min-width: 1024px) {
+  .frame-top {
+    padding-top: 0.75rem;
+  }
+
+  .frame-title {
+    font-size: min(24vh, 11vw);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* The chapter list under the name (below 1024px). One preview        */
+/* follows a mouse (index-list.ts).                                    */
+/* ------------------------------------------------------------------ */
+
+:root {
+  /* Desktop run: a title column's width (title-columns.ts COL_REM), and a page's side margin. */
+  --col: 4.5rem;
+  --page-side: clamp(2rem, 5vw, 5rem);
+}
+
+.index-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.index-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 44px;
+  padding: 0.9rem 0 0.8rem;
+  border-bottom: 1px solid var(--color-umber);
+  color: var(--color-paper-deep);
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.index-row:hover,
+.index-row[aria-current='true'] {
+  color: var(--color-paper);
+}
+
+.index-label {
+  font-family: var(--font-title);
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.index-row--italic .index-label {
+  font-style: italic;
+}
+
+.index-tag {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  color: var(--color-brass);
+}
+
+.index-square {
+  width: 0.4rem;
+  height: 0.4rem;
+  background: var(--color-paper);
+}
+
+/* Phones and tablets: the list under the name, on the hero's dark ground. */
+.index--hero {
+  padding: 1.5rem var(--gutter) 3rem;
+  background: var(--color-soil);
+}
+
+/* The one preview on the page: fixed, so it can leave the list. */
+.index-preview {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 70;
+  width: 300px;
+  height: 220px;
+  object-fit: cover;
+  border-radius: 6px;
   opacity: 0;
-  transform: translateY(20px);
-  transition:
-    filter 0.7s linear,
-    opacity 0.7s linear,
-    transform 0.7s linear;
+  pointer-events: none;
+  transition: opacity var(--dur) var(--ease-out);
 }
 
-.beat-text--a.is-visible {
-  filter: blur(0);
+.index-preview.is-visible {
   opacity: 1;
-  transform: translateY(0);
 }
 
-.beat-word {
-  display: inline-block;
+@media (min-width: 1024px) {
+  .index--hero {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* The chapters                                                        */
+/* ------------------------------------------------------------------ */
+
+.chapter-main {
+  padding: 5rem var(--gutter);
+}
+
+.chapter-main.chapter--who {
+  padding: 0;
+}
+
+/* A chapter's spine. Phones, tablets, reduced motion: a horizontal line opening the section,
+   the name on the left, the number and square on the right. */
+.chapter-spine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.1rem var(--gutter);
+  border-bottom: 1px solid var(--color-umber);
+  background: #fff;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+/* Cormorant stops at Bold: a stroke in the letter's own colour thickens it further. */
+.chapter-spine-word {
+  font-family: var(--font-title);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+  -webkit-text-stroke: 0.04em currentColor;
+  paint-order: stroke fill;
+}
+
+.chapter-spine--italic .chapter-spine-word {
+  font-style: italic;
+}
+
+.chapter-spine-tag {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  color: var(--color-brass);
+}
+
+.chapter-spine .index-square {
+  background: var(--color-ink);
+}
+
+.chapter--why {
+  display: grid;
+  gap: 3rem;
+}
+
+.why-text .chapter-body + .chapter-body {
+  margin-top: 1rem;
+}
+
+.why-photo {
+  margin: 0;
+  overflow: hidden;
+}
+
+.why-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chapter--what .gallery {
+  margin-top: 3rem;
+}
+
+.chapter--how .plate-row {
+  margin-top: 3rem;
+}
+
+/* Desktop with a mouse: the hero, the four chapters and the form are one horizontal run
+   (hscroll.ts). One viewport of vertical travel per panel (six); overflow-x: clip (not hidden)
+   keeps sticky working. */
+html.run-on .run {
+  height: 600vh;
+  overflow-x: clip;
+}
+
+html.run-on .run-track {
+  position: sticky;
+  top: 0;
+  display: flex;
+  height: 100vh;
+  will-change: transform;
+}
+
+/* Each panel is the width of the screen and has no side padding: its background and full-bleed
+   photographs run from edge to edge, under the title columns. Only its content is inset, by the
+   titles that stand over it when it is open (title-columns.ts): --inset-left for its own title
+   and the passed ones, --inset-right for the coming ones. The hero has all four on its right,
+   chapter i has i on its left and 4 − i on its right, the form all four on its left. */
+html.run-on .run-panel {
+  --inset-left: calc(var(--before, 0) * var(--col));
+  --inset-right: calc((4 - var(--before, 0)) * var(--col));
+  flex: 0 0 100%;
+  height: 100vh;
+  overflow: hidden;
+}
+
+html.run-on .chapter-page {
+  --inset-left: calc((var(--before, 0) + 1) * var(--col));
+  --inset-right: calc((3 - var(--before, 0)) * var(--col));
+}
+
+/* The hero photograph is full-bleed under the waiting titles; its text is centred in the space
+   to their left, and Menu and Contact stay clear of them. */
+html.run-on .frame-picture {
+  height: 100vh;
+  min-height: 0;
+}
+
+html.run-on :is(.frame-name, .frame-copy) {
+  right: var(--inset-right);
+}
+
+html.run-on .frame-top {
+  padding-right: calc(var(--inset-right) + var(--gutter));
+}
+
+/* The names are on the fixed title columns: no heading inside the pages. */
+html.run-on .chapter-spine {
+  display: none;
+}
+
+/* The form, the run's last panel: all four columns on the left, a paper page filling the rest,
+   in two columns that fit one screen from 720px up. A shorter window scrolls the panel itself
+   (story.ts fitContactPanel). */
+html.run-on .run-panel.chapter--contact {
+  display: flex;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: var(--color-paper);
+}
+
+html.run-on .chapter--contact > .chapter-head {
+  display: none;
+}
+
+/* The paper page above, the footer strip below: together one screen. */
+html.run-on .run-panel.chapter--contact {
+  flex-direction: column;
+}
+
+html.run-on .contact-footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin: 0;
+  padding: 0.85rem calc(var(--inset-right) + clamp(1.25rem, 2vw, 3rem)) 0.85rem
+    calc(var(--inset-left) + clamp(1.25rem, 2vw, 3rem));
+}
+
+html.run-on .contact-footer .site-footer-inner {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+html.run-on .contact-footer .site-footer-logo .wordmark-mark {
+  height: 1.6rem;
+}
+
+html.run-on .contact-footer .site-footer-links {
+  flex-wrap: nowrap;
+  gap: 1.25rem;
+}
+
+/* One row from about 1440px wide; narrower, the legal lines wrap under the links. */
+html.run-on .contact-footer .site-footer-links a,
+html.run-on .contact-footer :is(.site-footer-legal, .site-footer-copy) {
+  min-height: 0;
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
   white-space: nowrap;
 }
 
-.beat-char {
-  display: inline-block;
-  filter: blur(4px);
-  opacity: 0;
-  transform: translateY(20px);
-  transition:
-    filter 0.2s ease,
-    opacity 0.2s ease,
-    transform 0.2s ease;
-  transition-delay: calc(var(--i) * 30ms);
+html.run-on .contact-footer .site-footer-base {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
-.beat-text--b.is-visible .beat-char {
-  filter: blur(0);
-  opacity: 1;
-  transform: translateY(0);
+html.run-on .contact-footer .site-footer-legal {
+  gap: 0.25rem 1.25rem;
 }
 
-.beat-text--c {
-  opacity: 0;
-  transform: translateX(6rem);
-  transition:
-    opacity 0.6s ease,
-    transform 1.1s cubic-bezier(0.22, 1.35, 0.36, 1);
+html.run-on .contact-card {
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-rows: auto auto auto;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  /* The title's top lines up with the first fields; the whole block is centred on the page. */
+  align-content: center;
+  column-gap: clamp(3rem, 6vw, 7rem);
+  max-width: none;
+  margin: 0;
+  padding: clamp(2rem, 6vh, 4rem) calc(var(--inset-right) + var(--page-side)) clamp(2rem, 6vh, 4rem)
+    calc(var(--inset-left) + var(--page-side));
+  box-shadow: none;
 }
 
-.beat-text--c.is-visible {
-  opacity: 1;
-  transform: translateX(0);
+html.run-on .contact-card .chapter-title {
+  grid-area: 1 / 1;
+  margin: 0;
+  font-size: clamp(3rem, 4.2vw, 5rem);
 }
 
-.beat-text--d {
-  text-align: end;
+html.run-on .contact-intro {
+  grid-area: 2 / 1;
+  margin: 1.25rem 0 0;
 }
 
-.beat-line {
+html.run-on .contact-confirm {
+  grid-area: 3 / 1;
+  margin-top: 2rem;
+}
+
+html.run-on .contact-form {
+  display: grid;
+  grid-area: 1 / 2 / 4 / 3;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-self: start;
+  column-gap: 2.5rem;
+  padding-top: 1.25rem;
+}
+
+html.run-on .contact-form[hidden] {
+  display: none;
+}
+
+/* Once sent, the confirmation takes the place of the title and the intro (its own title, « C’est
+   envoyé. », and the same promise, and more), so the panel and its footer still fit one screen.
+   The hidden title still names the section (aria-labelledby). */
+html.run-on .contact-card:has(.contact-confirm:not([hidden])) :is(.chapter-title, .contact-intro) {
+  display: none;
+}
+
+html.run-on .contact-card:has(.contact-confirm:not([hidden])) .contact-confirm {
+  grid-row: 1 / 4;
+  margin-top: 0;
+}
+
+/* Two per row: Nom and Téléphone, Email and Occasion; Nombre de convives alone; the rest full width. */
+html.run-on .contact-form > * {
+  grid-column: 1 / -1;
+}
+
+html.run-on .contact-form > div:nth-of-type(-n + 5) {
+  grid-column: auto;
+}
+
+html.run-on .contact-form .field {
+  margin-bottom: clamp(1.5rem, 3.6vh, 2.25rem);
+}
+
+html.run-on .contact-form .field-control textarea {
+  /* Three rows. */
+  height: calc(3 * 1.4em + 20px);
+  min-height: 0;
+  line-height: 1.4;
+}
+
+html.run-on .contact-form .field-hint {
+  margin: calc(-1 * clamp(1.5rem, 3.6vh, 2.25rem) + 0.4rem) 0 clamp(1.25rem, 3vh, 2rem) 5px;
+}
+
+html.run-on .contact-form .field--check {
+  margin-bottom: clamp(1.25rem, 3vh, 2rem);
+}
+
+html.run-on .contact-submit-error {
+  margin: -0.5rem 0 1rem;
+}
+
+html.run-on .contact-form .send-button {
+  justify-self: start;
+}
+
+/* The four title columns (title-columns.ts): one fixed layer above the run, desktop run only.
+   Each column's box is its open width from the start (--col-open) and is moved only by the
+   transform the run writes; closed, a clip-path shows just its strip (--col wide) at the visible
+   edge: the right edge on the right stack, the left edge on the left stack. The sneak look opens
+   the clip to nothing, so no width or margin ever changes and nothing else moves. */
+.title-cols {
+  display: none;
+}
+
+html.run-on .title-cols {
+  --col-open: 16rem;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
   display: block;
-  opacity: 0;
-  transform: translateY(1.25em);
-  transition:
-    opacity 0.7s ease,
-    transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
-  transition-delay: calc(var(--i) * 220ms);
+  contain: layout paint;
+  pointer-events: none;
 }
 
-.beat-line + .beat-line {
-  margin-top: 0.15em;
-}
-
-.is-visible .beat-line {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-/* Split chapter: sticky line against a column of skewed photos */
-.chapter-split {
-  display: grid;
-  background: var(--color-sage);
-  color: var(--ink);
-}
-
-.chapter-split-title {
-  display: grid;
-  place-items: center;
-  min-height: 80vh;
-  min-height: 80svh;
-  padding: calc(var(--header-clear) + 2rem) 1.5rem 3rem;
-  overflow: clip;
-  text-align: center;
-}
-
-.chapter-split-list {
-  display: grid;
-  justify-items: center;
-  gap: 5rem;
-  padding: 3rem 1.5rem 8rem;
-}
-
-.skew-figure {
-  width: min(20rem, 68vw);
-  aspect-ratio: 20 / 24;
-  overflow: hidden;
-  border-radius: 6px;
-  transform: skewX(-12deg);
-}
-
-.skew-figure:nth-child(even) {
-  transform: skewX(12deg);
-}
-
-/* Reverse split: photos stack on top of each other against a sticky line */
-.chapter-stack {
-  display: grid;
-  background: var(--color-pastel-blue);
-  color: var(--ink);
-}
-
-.chapter-stack-title {
-  order: -1;
-  display: grid;
-  place-items: center;
-  min-height: 80vh;
-  min-height: 80svh;
-  padding: calc(var(--header-clear) + 2rem) 1.5rem 3rem;
-}
-
-.stack-figure {
-  position: sticky;
+.title-col {
+  position: absolute;
   top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--col-open);
+  overflow: hidden;
+  background: var(--color-soil);
+  color: var(--color-paper-deep);
+  text-decoration: none;
+  pointer-events: auto;
+  will-change: transform;
+  clip-path: inset(0 0 0 calc(100% - var(--col)));
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.title-col.is-left {
+  clip-path: inset(0 calc(100% - var(--col)) 0 0);
+}
+
+/* The clip animates only once the run rests (the layer is .is-still): a column that changes
+   stack mid-crossing swaps its clip in the same frame as its box, with no transition. */
+.title-cols.is-still .title-col {
+  transition:
+    clip-path var(--dur) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.title-col.is-peek,
+.title-col:focus-visible {
+  z-index: 1;
+  clip-path: inset(0);
+  color: var(--color-paper);
+}
+
+/* The open chapter's column. */
+.title-col.is-current {
+  color: var(--color-paper);
+}
+
+/* The strip: what a closed column shows, at the box's visible edge. One cream hairline on the
+   side that faces the content (left on the right stack, right on the left stack), so two
+   neighbours always share a single line and the page's edge gets one too. */
+.title-col-strip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1.5rem;
+  width: var(--col);
+  padding: 2rem 0;
+  border-left: 1px solid rgb(231 215 195 / 45%);
+}
+
+.title-col.is-left .title-col-strip {
+  right: auto;
+  left: 0;
+  border-right: 1px solid rgb(231 215 195 / 45%);
+  border-left: 0;
+}
+
+.title-col-word {
+  position: relative;
+  font-family: var(--font-title);
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.title-col--italic .title-col-word {
+  font-style: italic;
+}
+
+.title-col-tag {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  color: var(--color-brass);
+}
+
+/* The sneak look: the chapter's photograph under a dark wash, and its sentence, laid out at the
+   open width from the start. */
+.title-col-peek {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease-out);
+}
+
+.title-col.is-peek .title-col-peek,
+.title-col:focus-visible .title-col-peek {
+  opacity: 1;
+}
+
+.title-col-peek img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.title-col-peek::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgb(26 18 14 / 78%), rgb(26 18 14 / 50%) 45%, rgb(26 18 14 / 82%));
+}
+
+.title-col-line {
+  position: absolute;
+  top: 2rem;
+  left: 1.5rem;
+  z-index: 1;
+  width: calc(var(--col-open) - var(--col) - 3rem);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--color-paper);
+}
+
+.title-col.is-left .title-col-line {
+  left: calc(var(--col) + 1.5rem);
+}
+
+
+html.run-on .chapter-main {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 3.5rem calc(var(--inset-right) + var(--page-side)) 3.5rem calc(var(--inset-left) + var(--page-side));
+}
+
+html.run-on .chapter-main.chapter--who {
+  padding: 0;
+}
+
+html.run-on .chapter--why {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 5vw;
+  align-items: center;
+}
+
+html.run-on .why-photo img {
+  height: 72vh;
+  object-fit: cover;
+}
+
+/* 02's cream page runs full-bleed under the titles; its content is inset. */
+html.run-on .chapter-content--page {
+  --page-pad: clamp(2rem, 5vw, 5rem);
+  height: 100%;
+  padding: var(--page-pad) calc(var(--inset-right) + var(--page-pad)) var(--page-pad) calc(var(--inset-left) + var(--page-pad));
+}
+
+html.run-on .page-photo {
+  display: flex;
+  justify-content: center;
+  height: calc(100vh - 2 * var(--page-side));
+}
+
+html.run-on .page-photo img {
+  width: auto;
+  max-width: 100%;
+  height: 100%;
+}
+
+html.run-on .chapter--what {
   display: grid;
-  place-items: center;
-  height: 100vh;
-  height: var(--screen, 100lvh);
-  min-height: 100vh;
-  min-height: var(--screen, 100lvh);
-  padding: var(--header-clear) 1.5rem 1rem;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 2fr);
+  gap: 4vw;
+  align-items: center;
 }
 
-.story .stack-figure img {
-  width: min(24rem, 80vw);
+html.run-on .chapter--what .chapter-line {
+  font-size: clamp(2.5rem, 3.6vw, 4.5rem);
+}
+
+/* The gallery fits the panel: three columns sharing the height. */
+html.run-on .chapter--what .gallery {
+  height: calc(100vh - 7rem);
+  margin: 0;
+}
+
+html.run-on .gallery-column {
+  display: flex;
+  flex-direction: column;
+}
+
+html.run-on .gallery-column figure {
+  flex: 1 1 0;
   height: auto;
-  aspect-ratio: 1;
-  border-radius: 6px;
-  box-shadow: 0 24px 48px rgb(0 0 0 / 18%);
+  min-height: 0;
 }
 
-/* Gallery: outer columns scroll past a sticky middle column */
+html.run-on .gallery-column--sticky {
+  position: static;
+  align-self: stretch;
+}
+
+html.run-on .chapter--how {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+html.run-on .chapter--how .chapter-line {
+  max-width: 60rem;
+}
+
+html.run-on .chapter--how .plate-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+
+html.run-on .chapter--how .plate--small {
+  width: 100%;
+  margin: 0;
+}
+
+html.run-on .chapter--how .plate--small img {
+  height: 30vh;
+  object-fit: cover;
+}
+
+@media (min-width: 768px) {
+  .chapter--how .plate-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 02 Qui ?: a cream page, the picture on the left, the words right    */
+/* ------------------------------------------------------------------ */
+
+.chapter-content--page {
+  display: grid;
+  gap: clamp(2rem, 4vw, 4.5rem);
+  max-width: none;
+  padding: clamp(2rem, 5vw, 5rem);
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+.page-photo {
+  margin: 0;
+  overflow: hidden;
+}
+
+.page-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+
+.page-text {
+  max-width: 36rem;
+}
+
+.page-title {
+  margin: 0;
+  padding-block: 0.04em 0.1em;
+  font-family: var(--font-title);
+  font-size: clamp(2.25rem, 3vw, 3.25rem);
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--color-ink);
+  text-wrap: balance;
+}
+
+.page-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 1.75rem;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+  color: var(--color-ink);
+}
+
+.page-link:focus-visible {
+  outline-color: var(--color-umber);
+}
+
+@media (min-width: 768px) {
+  .chapter-content--page {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+  }
+}
+
+/* 03: the gallery, three columns; on phones the middle one holds while the others pass. */
 .gallery {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
-  padding: 0.5rem;
-  background: var(--color-cream);
 }
 
 .gallery-column {
@@ -1308,209 +2058,139 @@ html.lenis {
 }
 
 .gallery-column figure {
-  height: clamp(14rem, 30vw, 24rem);
+  height: clamp(14rem, 30vw, 26rem);
+  margin: 0;
+  overflow: hidden;
 }
 
 .gallery-column img {
-  border-radius: 6px;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .gallery-column--sticky {
   position: sticky;
-  top: calc(var(--header-clear) + 0.25rem);
-  grid-template-rows: repeat(3, minmax(0, 1fr));
-  height: calc(100vh - var(--header-clear) - 0.75rem);
-  height: calc(100dvh - var(--header-clear) - 0.75rem);
+  top: calc(var(--bar) + 0.5rem);
+  align-self: start;
 }
 
-.gallery-column--sticky figure {
-  height: auto;
-  min-height: 0;
+/* Contact: the form, a paper card slipped into the book; its footer strip closes the page. */
+.chapter--contact {
+  padding-bottom: 0;
 }
 
-/* Desktop: the header is a floating, transparent layer, so there is no bar to clear. The centre
-   column pins at the gallery's own inset and its three photos stack exactly like the sides. */
-@media (min-width: 768px) {
-  .gallery-column--sticky {
-    top: 0.5rem;
-    align-self: start;
-    grid-template-rows: none;
-    height: auto;
-  }
-
-  .gallery-column--sticky figure {
-    height: clamp(14rem, 30vw, 24rem);
-  }
+.contact-card {
+  /* Native controls (checkbox, select list) drawn for a light card. */
+  color-scheme: light;
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: clamp(2rem, 6vw, 4.5rem) clamp(1.25rem, 6vw, 4.5rem);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 40%);
 }
 
-/* Phones and tablets below 900px: each chapter's line belongs to the top of its section. The
-   section opens with a short stretch of its own colour; the line stays fixed just under the
-   header through that stretch, and when the first photo arrives the line scrolls away with it.
-   It never follows the photos down to the bottom of the section. The section is at least the
-   large viewport (100lvh) tall, so its colour runs on behind Safari's bar. */
-@media (max-width: 899px) {
-  .chapter-split,
-  .chapter-stack {
-    min-height: 100vh;
-    min-height: 100lvh;
-  }
-
-  /* The opening stretch: the line's runway. Its end is where the first photo begins. */
-  .chapter-split-title,
-  .chapter-stack-title {
-    display: block;
-    min-height: 70vh;
-    min-height: 70svh;
-    padding: 1.25rem 1.5rem 0;
-    overflow: visible;
-    text-align: center;
-  }
-
-  .chapter-split-title .beat-text,
-  .chapter-stack-title .beat-text {
-    position: sticky;
-    top: calc(var(--header-clear) + 1.25rem);
-    z-index: 2;
-    margin-inline: auto;
-  }
-
-  /* Blue section: each photo sits at the top of its frame, and the frame pins just under the
-     header. So “Rêver grand…” stays put until the first photo itself reaches it, then rests on
-     top of that photo (1rem above it) while the photo pushes it away. Never further down. */
-  .stack-figure {
-    top: var(--header-clear);
-    height: calc(100vh - var(--header-clear));
-    height: calc(var(--screen, 100lvh) - var(--header-clear));
-    min-height: 0;
-    place-items: start center;
-    padding: 1rem 1.5rem;
-  }
-}
-
-@media (min-width: 900px) {
-  .chapter-split,
-  .chapter-stack {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .chapter-split-title,
-  .chapter-stack-title {
-    position: sticky;
-    top: 0;
-    align-self: start;
-    height: 100vh;
-    height: 100dvh;
-    min-height: 100vh;
-    min-height: 100dvh;
-  }
-
-  .chapter-split-title {
-    padding: var(--header-clear) clamp(2rem, 5vw, 5rem) 0;
-  }
-
-  .chapter-split-list {
-    gap: 8rem;
-    padding: calc(var(--header-clear) + 6rem) 2rem 10rem;
-  }
-
-  .skew-figure {
-    width: 20rem;
-    height: 24rem;
-  }
-
-  .chapter-stack-title {
-    order: 0;
-    justify-items: end;
-    padding: var(--header-clear) clamp(2rem, 5vw, 5rem) 0;
-  }
-
-  /* Each sentence stays on one line inside the half column. */
-  .beat-text--d {
-    width: auto;
-    font-size: clamp(2.5rem, 4vw, 5rem);
-  }
-
-  .beat-text--d .beat-line {
-    white-space: nowrap;
-  }
-}
-
-/* Scroll-linked marquee */
-.marquee {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.1em;
-  min-height: 40vh;
-  min-height: 40svh;
-  overflow: hidden;
-  background: var(--color-cream);
-  color: var(--color-olive);
-  font-family: var(--font-body);
-  font-weight: 700;
-  font-size: clamp(3rem, 8vw, 6.5rem);
-  letter-spacing: -0.07em;
-  line-height: 0.9;
-}
-
-/* The first band slides over the intro photo: a soft shadow gives it an edge. */
-.marquee--sheet {
-  box-shadow: 0 -16px 40px rgb(42 42 32 / 10%);
-}
-
-.marquee-row {
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.marquee-track {
-  display: flex;
-  width: max-content;
-  will-change: transform;
-}
-
-.marquee-item {
-  flex-shrink: 0;
-}
-
-.marquee-item::after {
-  content: '·';
-  margin: 0 0.4em;
-}
-
-/* ------------------------------------------------------------------ */
-/* Contact: the end of the story                                       */
-/* ------------------------------------------------------------------ */
-
-.contact {
-  --primary: var(--color-olive);
-
-  scroll-margin-top: 5rem;
-  padding: 6rem 1.5rem;
-  background: #fff;
-}
-
-.contact > h2 {
-  margin: 0;
-  font-size: clamp(2.5rem, 1.5rem + 3vw, 4rem);
-  text-align: center;
+.contact-card .chapter-title {
+  font-size: clamp(2.75rem, 1rem + 5vw, 5.5rem);
+  color: var(--color-ink);
 }
 
 .contact-intro {
-  max-width: 44rem;
-  margin: 1rem auto 3.5rem;
-  font-size: 1.125rem;
-  line-height: 1.75;
-  letter-spacing: 0.01em;
+  max-width: 38rem;
+  margin: 1.25rem 0 3.5rem;
+  line-height: 1.5;
+  color: var(--color-ink);
   text-wrap: pretty;
-  text-align: center;
 }
 
+/* ------------------------------------------------------------------ */
+/* Reveals: one per element, once (story.ts sets html.has-reveals)     */
+/* ------------------------------------------------------------------ */
+
+/* One reveal per element, once. On the desktop run a panel reveals its elements together when it
+   is 60% on screen, 70ms apart (story.ts sets --reveal-delay); down the page each element reveals
+   on its own. Nothing bounces or overshoots.
+   Titles: the inner mask (story.ts) rises 16px and unmasks upward. The observed element itself is
+   never clipped, or it would never report an intersection. */
+html.has-reveals [data-reveal='title'] .reveal-mask {
+  display: block;
+  clip-path: inset(100% 0 0 0);
+  transform: translate3d(0, 16px, 0);
+  transition:
+    clip-path var(--dur) var(--ease-out) var(--reveal-delay, 0s),
+    transform var(--dur) var(--ease-out) var(--reveal-delay, 0s);
+}
+
+html.has-reveals [data-reveal='title'].is-visible .reveal-mask {
+  clip-path: inset(-0.25em -0.25em -0.25em -0.25em);
+  transform: none;
+}
+
+/* Paragraphs fade up 12px. */
+html.has-reveals [data-reveal='text'] {
+  opacity: 0;
+  transform: translate3d(0, 12px, 0);
+  transition:
+    opacity var(--dur) var(--ease-out) var(--reveal-delay, 0s),
+    transform var(--dur) var(--ease-out) var(--reveal-delay, 0s);
+}
+
+html.has-reveals [data-reveal='text'].is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Photos wipe up into their frame and settle from 1.04 to 1. */
+html.has-reveals [data-reveal='photo'] img {
+  clip-path: inset(100% 0 0 0);
+  transform: scale(1.04);
+  transition:
+    clip-path var(--dur-slow) var(--ease-out) var(--reveal-delay, 0s),
+    transform var(--dur-slow) var(--ease-out) var(--reveal-delay, 0s);
+}
+
+html.has-reveals [data-reveal='photo'].is-visible img {
+  clip-path: inset(0);
+  transform: none;
+}
+
+html.has-reveals [data-reveal='photo'] figcaption {
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease-out) calc(var(--reveal-delay, 0s) + 0.3s);
+}
+
+html.has-reveals [data-reveal='photo'].is-visible figcaption {
+  opacity: 1;
+}
+
+.plate--small {
+  overflow: hidden;
+}
+
+
+
+/* The form's swaps (story.ts): the confirmation replaces the form, an error appears. */
+.fade-in {
+  animation: fade-in var(--dur) var(--ease-out) both;
+}
+
+.fade-out {
+  opacity: 0;
+  transition: opacity 0.3s var(--ease-out);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Form fields (inside the paper card) */
 .contact-form,
 .contact-confirm {
-  width: min(100%, 40rem);
-  margin: 0 auto;
+  width: 100%;
 }
 
 .contact-form[hidden],
@@ -1532,10 +2212,10 @@ html.lenis {
   width: 100%;
   padding: 10px 10px 10px 5px;
   border: none;
-  border-bottom: 1px solid #515151;
+  border-bottom: 1px solid var(--color-umber);
   border-radius: 0;
   background: transparent;
-  color: #1a1a1a;
+  color: var(--color-ink);
   font-size: 18px;
 }
 
@@ -1546,7 +2226,7 @@ html.lenis {
 .field-control select {
   appearance: none;
   padding-right: 2rem;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23515151' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235c4033' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
     no-repeat right 0.5rem center;
   cursor: pointer;
 }
@@ -1560,11 +2240,11 @@ html.lenis {
   position: absolute;
   top: 10px;
   left: 5px;
-  color: #999;
+  color: var(--color-umber);
   font-size: 18px;
   font-weight: 400;
   pointer-events: none;
-  transition: 0.2s ease all;
+  transition: all var(--dur-fast) var(--ease-out);
 }
 
 .field-control :is(input, textarea):focus ~ label,
@@ -1578,7 +2258,7 @@ html.lenis {
 .field-control :is(input, select, textarea):focus ~ label,
 .field-control :is(input, textarea):not(:placeholder-shown):valid ~ label,
 .field-control select:valid ~ label {
-  color: var(--color-olive);
+  color: var(--color-umber);
 }
 
 .field-bar {
@@ -1594,8 +2274,8 @@ html.lenis {
   bottom: 1px;
   width: 0;
   height: 2px;
-  background: var(--color-olive);
-  transition: 0.2s ease all;
+  background: var(--color-umber);
+  transition: all var(--dur-fast) var(--ease-out);
 }
 
 .field-bar::before {
@@ -1627,7 +2307,7 @@ html.lenis {
 
 @keyframes input-highlighter {
   from {
-    background: var(--color-olive);
+    background: var(--color-umber);
   }
   to {
     width: 0;
@@ -1647,7 +2327,7 @@ html.lenis {
 
 .field-hint {
   margin: -2.25rem 0 2.75rem 5px;
-  color: #6b6b6b;
+  color: var(--color-umber);
   font-size: 0.875rem;
 }
 
@@ -1669,19 +2349,19 @@ html.lenis {
   width: 1.25rem;
   height: 1.25rem;
   margin: 0.15rem 0 0;
-  accent-color: var(--color-olive);
+  accent-color: var(--color-umber);
 }
 
 .field-checkbox input:focus-visible {
-  outline: 2px solid var(--color-olive);
+  outline: 2px solid var(--color-umber);
   outline-offset: 3px;
 }
 
 /* Send button */
 .send-button {
-  --radius: 14px;
-  --neutral-1: #2e2e2e;
-  --neutral-2: #1a1a1a;
+  --radius: 0px;
+  --neutral-1: var(--color-bark);
+  --neutral-2: var(--color-soil);
 
   position: relative;
   display: flex;
@@ -1689,39 +2369,23 @@ html.lenis {
   justify-content: center;
   width: 100%;
   min-width: 200px;
-  height: 68px;
-  margin: 0 auto;
+  height: 64px;
+  margin: 0;
   padding: 20px;
   border: none;
   border-radius: var(--radius);
   background: transparent;
-  color: #fff;
+  color: var(--color-paper);
   font-family: var(--font-body);
-  font-size: 18px;
-  font-weight: 600;
-  text-shadow: 0 1px 1px rgb(0 0 0 / 30%);
-  box-shadow:
-    0 0.5px 0.5px 1px rgb(255 255 255 / 20%),
-    0 10px 20px rgb(0 0 0 / 20%),
-    0 4px 5px 0 rgb(0 0 0 / 5%);
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
   cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.send-button:hover {
-  transform: scale(1.02);
-  box-shadow:
-    0 15px 30px rgb(0 0 0 / 30%),
-    0 10px 3px -3px rgb(0 0 0 / 4%);
-}
-
-.send-button:active {
-  transform: scale(1);
-  box-shadow: 0 10px 3px -3px rgb(0 0 0 / 20%);
 }
 
 .send-button:focus-visible {
-  outline: 2px solid var(--color-olive);
+  outline: 2px solid var(--color-umber);
   outline-offset: 4px;
 }
 
@@ -1739,11 +2403,6 @@ html.lenis {
   background:
     linear-gradient(var(--neutral-1), var(--neutral-2)) padding-box,
     linear-gradient(to bottom, rgb(255 255 255 / 15%), rgb(0 0 0 / 45%)) border-box;
-  transition: all 0.4s ease;
-}
-
-.send-button:hover::after {
-  transform: scale(1.05, 1.1);
 }
 
 .send-button::before {
@@ -1751,7 +2410,7 @@ html.lenis {
   position: absolute;
   inset: 7px 6px 6px;
   z-index: 2;
-  border-radius: 30px;
+  border-radius: 0;
   background: linear-gradient(to top, var(--neutral-1), var(--neutral-2));
   filter: blur(0.5px);
 }
@@ -1775,11 +2434,6 @@ html.lenis {
   animation: send-slide-down 0.8s ease forwards calc(var(--i) * 0.03s);
 }
 
-.send-button:hover .send-label span {
-  opacity: 1;
-  animation: send-wave 0.5s ease forwards calc(var(--i) * 0.02s);
-}
-
 .send-icon {
   position: absolute;
   top: 0;
@@ -1801,45 +2455,6 @@ html.lenis {
   animation: send-land 0.6s ease forwards;
 }
 
-.send-button:hover .send-state--default .send-icon {
-  transform: rotate(45deg) scale(1.25);
-}
-
-/* Hovered and not yet sent: the plane slowly pulls back to the left, gathering speed for the
-   take-off, while it jitters with excitement. */
-.send-button:not(.is-sent):hover .send-state--default .send-icon {
-  transform: translateX(-6px) rotate(45deg) scale(1.25);
-  transition: transform 1.2s cubic-bezier(0.45, 0, 0.55, 1);
-}
-
-/* On hover the paper plane jitters, eager to take off. Stops once it is sent (take-off). */
-.send-button:not(.is-sent):hover .send-state--default .send-icon svg {
-  animation: send-eager 0.32s ease-in-out infinite;
-}
-
-@keyframes send-eager {
-  0%,
-  100% {
-    transform: translate(0, 0) rotate(0deg);
-  }
-
-  20% {
-    transform: translate(-1px, 1px) rotate(-7deg);
-  }
-
-  40% {
-    transform: translate(1px, -1px) rotate(6deg);
-  }
-
-  60% {
-    transform: translate(-1px, -1px) rotate(-5deg);
-  }
-
-  80% {
-    transform: translate(1px, 1px) rotate(7deg);
-  }
-}
-
 .send-state--default .send-icon::before {
   content: '';
   position: absolute;
@@ -1847,7 +2462,7 @@ html.lenis {
   left: -5px;
   width: 0;
   height: 2px;
-  background: linear-gradient(to right, transparent, rgb(255 255 255 / 55%));
+  background: linear-gradient(to right, transparent, rgb(231 215 195 / 55%));
 }
 
 .send-state--sent {
@@ -1893,22 +2508,6 @@ html.lenis {
 .send-button.is-sent .send-state--sent .send-icon svg {
   opacity: 0;
   animation: send-appear 1.2s ease forwards 0.8s;
-}
-
-@keyframes send-wave {
-  30% {
-    opacity: 1;
-    transform: translateY(4px) translateX(0) rotate(0);
-  }
-  50% {
-    opacity: 1;
-    transform: translateY(-3px) translateX(0) rotate(0);
-    color: var(--primary);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) translateX(0) rotate(0);
-  }
 }
 
 @keyframes send-slide-down {
@@ -2021,10 +2620,7 @@ html.lenis {
 
 /* Confirmation */
 .contact-confirm {
-  padding: 2.5rem 2rem;
-  border-radius: 6px;
-  background: var(--color-cream);
-  color: var(--ink, #1a1a1a);
+  color: var(--color-ink);
   line-height: 1.6;
 }
 
@@ -2032,7 +2628,7 @@ html.lenis {
   margin: 0 0 1rem;
   font-size: clamp(2.25rem, 1.5rem + 2vw, 3rem);
   line-height: 1;
-  color: #2a2a20;
+  color: var(--color-ink);
 }
 
 .contact-confirm-title:focus {
@@ -2048,8 +2644,8 @@ html.lenis {
   gap: 0.75rem;
   margin: 1.5rem 0 2rem;
   padding: 1rem 1.25rem;
-  border-left: 3px solid var(--color-olive);
-  background: rgb(255 255 255 / 55%);
+  border-left: 2px solid var(--color-brass);
+  background: rgb(28 20 16 / 5%);
 }
 
 .contact-confirm-details dt {
@@ -2057,7 +2653,7 @@ html.lenis {
   font-weight: 500;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #5c5b44;
+  color: var(--color-umber);
 }
 
 .contact-confirm-details dd {
@@ -2069,74 +2665,152 @@ html.lenis {
 
 .contact-edit {
   padding: 0.75rem 1.5rem;
-  border: 1px solid #1a1a1a;
-  border-radius: 6px;
+  border: 1px solid var(--color-ink);
+  border-radius: 0;
   background: transparent;
-  color: #1a1a1a;
+  color: var(--color-ink);
+  font-size: 0.8rem;
   font-weight: 500;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
   cursor: pointer;
   transition:
-    background 0.2s ease,
-    color 0.2s ease;
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
 
 .contact-edit:hover,
 .contact-edit:focus-visible {
-  background: #1a1a1a;
-  color: #fff;
+  background: var(--color-ink);
+  color: var(--color-paper);
 }
 
 .contact-edit:focus-visible {
-  outline: 2px solid var(--color-olive);
+  outline: 2px solid var(--color-umber);
   outline-offset: 3px;
 }
 
-/* Reduced motion: same content, no blur, translate, stagger or loops. */
+
+/* First visit: the language question in the loader */
+/* ------------------------------------------------------------------ */
+/* Language: first question in the loader, switch in menu and footer   */
+/* ------------------------------------------------------------------ */
+
+.page-loader.is-asking .loader {
+  display: none;
+}
+
+.lang-prompt {
+  display: grid;
+  justify-items: center;
+  padding: 1.5rem;
+  color: var(--color-paper);
+  text-align: center;
+  animation: lang-prompt-in var(--dur) var(--ease-out) both;
+}
+
+.lang-prompt[hidden] {
+  display: none;
+}
+
+.lang-prompt-title {
+  margin: 0;
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: clamp(2.25rem, 1.5rem + 3vw, 3.5rem);
+  line-height: 1;
+}
+
+.lang-prompt-sub {
+  margin: 0.75rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-brass);
+}
+
+.lang-prompt-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.lang-prompt-options button {
+  min-width: 9.5rem;
+  padding: 0.9rem 1.75rem;
+  border: 1px solid var(--color-umber);
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-paper);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.lang-prompt-options button:hover,
+.lang-prompt-options button:focus-visible {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+.lang-prompt-options button:focus-visible {
+  outline: 2px solid var(--color-brass);
+  outline-offset: 3px;
+}
+
+@keyframes lang-prompt-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+
+/* Reduced motion: no Lenis, no pin, no reveals; the form keeps its states without flight. */
 @media (prefers-reduced-motion: reduce) {
-  .story-cue-line::after {
-    animation: none;
-    transform: none;
-    height: 100%;
+  /* The menu is there at once: no slide, no mask, no widening. */
+  .menu .menu-col,
+  .menu .menu-col-word,
+  .menu .menu-col-photo,
+  .menu .menu-extra {
+    transition: none !important;
   }
 
-  .beat-text--a,
-  .beat-text--c,
-  .beat-char,
-  .beat-line {
-    filter: none;
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
-
+  .label-link::after,
+  .lang-toggle-thumb,
   .field-control label,
   .field-bar::before,
   .field-bar::after,
-  .send-button,
-  .send-button::after,
   .send-icon,
-  .contact-edit {
+  .contact-edit,
+  .lang-prompt-options button,
+  .team-card-photo,
+  .team-card-details,
+  .team-card-details-content,
+  .team-card-caption {
     transition: none;
+  }
+
+  .lang-prompt {
+    animation: none;
   }
 
   .field-control :is(input, select, textarea):focus ~ .field-highlight {
     animation: none;
   }
 
-  .send-button:hover,
-  .send-button:hover::after,
-  .send-button:hover .send-state--default .send-icon,
-  .send-button:not(.is-sent):hover .send-state--default .send-icon {
-    transform: none;
-  }
-
   .send-label span,
-  .send-button:hover .send-label span,
   .send-button.is-sent .send-label span,
   .send-icon svg,
   .send-state--default .send-icon svg,
-  .send-button:not(.is-sent):hover .send-state--default .send-icon svg,
   .send-button.is-sent .send-state--default svg,
   .send-button.is-sent .send-state--sent .send-label span,
   .send-button.is-sent .send-state--sent .send-icon svg,
@@ -2158,226 +2832,22 @@ html.lenis {
   }
 
   .page-loader,
-  html.is-revealing :is(.site-header, main, .site-footer) {
+  .page-loader .loader {
     transition: none;
   }
 
-  html.is-loading :is(.site-header, main, .site-footer) {
-    transform: none;
-  }
-
-  .skew-figure,
-  .skew-figure:nth-child(even) {
-    transform: none;
-  }
-
-  /* Marquee: the phrase once, static. */
-  .marquee-row {
-    white-space: normal;
-  }
-
-  .marquee-track {
-    width: auto;
-    justify-content: center;
-    padding: 0 1.5rem;
-    text-align: center;
-    transform: none !important;
-  }
-
-  .marquee-item:not(:first-child) {
-    display: none;
-  }
-
-  .marquee-item::after {
-    content: none;
-  }
-}
-
-/* ------------------------------------------------------------------ */
-/* Language: first question in the loader, switch in menu and footer   */
-/* ------------------------------------------------------------------ */
-
-.page-loader.is-asking .loader {
-  display: none;
-}
-
-.lang-prompt {
-  display: grid;
-  justify-items: center;
-  padding: 1.5rem;
-  color: #fff;
-  text-align: center;
-  animation: lang-prompt-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.lang-prompt[hidden] {
-  display: none;
-}
-
-.lang-prompt-title {
-  margin: 0;
-  font-family: var(--font-title);
-  font-weight: 700;
-  font-size: clamp(2.25rem, 1.5rem + 3vw, 3.5rem);
-  line-height: 1;
-}
-
-.lang-prompt-sub {
-  margin: 0.75rem 0 0;
-  font-size: 0.9rem;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  opacity: 0.85;
-}
-
-.lang-prompt-options {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.75rem;
-  margin-top: 2rem;
-}
-
-.lang-prompt-options button {
-  min-width: 9.5rem;
-  padding: 0.9rem 1.75rem;
-  border: 1px solid rgb(255 255 255 / 75%);
-  border-radius: 9999px;
-  background: transparent;
-  color: #fff;
-  font-size: 1.05rem;
-  font-weight: 500;
-  letter-spacing: 0.05em;
-  cursor: pointer;
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease;
-}
-
-.lang-prompt-options button:hover,
-.lang-prompt-options button:focus-visible {
-  background: #fff;
-  color: #4d4c33;
-}
-
-.lang-prompt-options button:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 3px;
-}
-
-@keyframes lang-prompt-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-
-@media (min-width: 768px) {
-  .site-header {
-    gap: 1rem;
-  }
-}
-
-/* FR/EN switch: first line of the menu, next to the button; under the links in the footer. */
-.drawer-lang {
-  flex-shrink: 0;
-}
-
-/* Drawn in currentColor: the header's colour in the menu, white in the olive footer.
-   French = left/off, English = right/on. */
-.lang-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 4px;
-  border: 0;
-  border-radius: 9999px;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.lang-toggle-track {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  width: 5.25rem;
-  height: 2.25rem;
-  border: 1.5px solid currentColor;
-  border-radius: 9999px;
-}
-
-.lang-toggle-thumb {
-  position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  width: calc(50% - 3px);
-  border-radius: 9999px;
-  background: currentColor;
-  opacity: 0.22;
-  transition:
-    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.2s ease;
-}
-
-.lang-toggle[aria-checked='true'] .lang-toggle-thumb {
-  transform: translateX(100%);
-}
-
-.lang-toggle:hover .lang-toggle-thumb {
-  opacity: 0.32;
-}
-
-.lang-toggle-label {
-  position: relative;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-align: center;
-  opacity: 0.55;
-}
-
-.lang-toggle[aria-checked='false'] .lang-toggle-label--fr,
-.lang-toggle[aria-checked='true'] .lang-toggle-label--en {
-  opacity: 1;
-}
-
-.lang-toggle:focus-visible {
-  outline: none;
-}
-
-.lang-toggle:focus-visible .lang-toggle-track {
-  outline: 2px solid currentColor;
-  outline-offset: 3px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lang-prompt {
+  .fade-in {
     animation: none;
   }
 
-  .lang-toggle-thumb {
+  .fade-out {
     transition: none;
   }
 
-  .lang-prompt-options button {
-    transition: none;
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }
 
-/* Desktop header is 84px (the phone bar is 60px): clearance for the story and the form. Kept
-   at the end so it follows the base .story and .contact rules. */
-@media (min-width: 768px) {
-  .story {
-    --header-clear: 5.25rem;
-  }
-
-  .contact {
-    scroll-margin-top: 5.5rem;
-  }
-}

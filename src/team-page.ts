@@ -4,7 +4,7 @@ import { tr } from './i18n';
 import { renderTeam } from './team';
 
 // The team page: same loader, language question, header and footer as the homepage.
-// No story, marquees, or Lenis.
+// No story or Lenis.
 const app = document.querySelector<HTMLDivElement>('#app');
 if (app) {
   bootPage(app, {

@@ -6,7 +6,16 @@ const MIN_VISIBLE_MS = 2600;
 const SETTLE_MS = 400;
 // Safety cap only: a stalled request must never keep the visitor on the loader.
 const MAX_WAIT_MS = 15000;
-const REVEAL_MS = 600;
+// A page-to-page visit (language already known, same tab): the short reveal only.
+const QUICK_MAX_WAIT_MS = 2500;
+// The exit, matching style.css: the boxes fade (--dur-fast), then the overlay lifts (--dur-slow).
+const BOXES_OUT_MS = 250;
+const LIFT_MS = 900;
+// The hero's entrance starts once the lift has uncovered most of it.
+const HERO_AT = 0.55;
+// The hero's entrance runs about this long (style.css, html.hero-in).
+const HERO_MS = 1400;
+const VISITED = 'atable-visited';
 
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
@@ -15,7 +24,16 @@ const lockClasses = (on: boolean) => {
   document.body.classList.toggle('is-loading', on);
 };
 
-export const mountLoader = (root: HTMLElement) => {
+/** This tab has already shown a page of the site: the next one gets the short reveal. */
+export const isQuickVisit = () => {
+  try {
+    return sessionStorage.getItem(VISITED) === '1';
+  } catch {
+    return false;
+  }
+};
+
+export const mountLoader = (root: HTMLElement, quick = false) => {
   root.insertAdjacentHTML(
     'afterbegin',
     `
@@ -37,13 +55,17 @@ export const mountLoader = (root: HTMLElement) => {
   `,
   );
   lockClasses(true);
+  const html = document.documentElement;
+  if (quick) root.querySelector('.page-loader')?.classList.add('is-quick');
+  // The hero waits, composed, under the overlay for its entrance (style.css).
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) html.classList.add('hero-wait');
   // A reload starts at the top of the story, not wherever the locked page was left.
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   window.scrollTo(0, 0);
 };
 
 /**
- * First question on a first visit: French (default, focused) or English. Shown in the olive
+ * First question on a first visit: French (default, focused) or English. Shown in the dark
  * overlay before the page is built, so the page is then built once, in that language.
  */
 export const askLanguage = (root: HTMLElement) =>
@@ -88,37 +110,59 @@ const fontsReady = async () => {
 };
 
 /**
- * Holds the loader until the page is fully loaded: fonts and every image on the page decoded
- * (and at least 2.6s has passed, plus a 0.4s settle, for a calm start). Never longer than 15s. Then fades the
- * overlay out and the page in.
+ * Holds the loader until the page is ready: fonts and every eager image decoded (lazy ones load
+ * as the visitor gets near them), and on a first visit at least 2.6s plus a 0.4s settle, for a
+ * calm start. Never longer than 15s (2.5s on a quick visit).
+ *
+ * Then the exit, one continuous move: the boxes fade, the black overlay lifts to uncover the
+ * hero, already composed underneath (nothing on the page moves or shifts), and the hero plays its
+ * entrance. Scrolling stays locked until the overlay has gone; the returned promise resolves then.
  */
-export const runGate = async (root: HTMLElement, beforeReveal?: () => void) => {
+export const runGate = async (root: HTMLElement, beforeReveal?: () => void | Promise<void>, quick = false) => {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const overlay = root.querySelector<HTMLElement>('.page-loader');
-
-  const tasks = [fontsReady(), ...[...root.querySelectorAll<HTMLImageElement>('img')].map(imageReady)];
-
-  const ready = Promise.all([...tasks, reducedMotion ? undefined : wait(MIN_VISIBLE_MS)]).then(() =>
-    reducedMotion ? undefined : wait(SETTLE_MS),
-  );
-  await Promise.race([ready, wait(MAX_WAIT_MS)]);
-
-  // While still hidden: e.g. land on /#contact without a visible jump.
-  beforeReveal?.();
-
   const html = document.documentElement;
-  if (!reducedMotion) html.classList.add('is-revealing');
-  lockClasses(false);
 
-  if (!overlay) return;
-  if (reducedMotion) {
-    overlay.remove();
+  // Menu and column thumbnails (data-gate-skip) and lazy photos load in the background.
+  const images = [...root.querySelectorAll<HTMLImageElement>('img:not([data-gate-skip]):not([loading="lazy"])')];
+  const tasks = [fontsReady(), ...images.map(imageReady)];
+  const calm = reducedMotion || quick;
+
+  const ready = Promise.all([...tasks, calm ? undefined : wait(MIN_VISIBLE_MS)]).then(() =>
+    calm ? undefined : wait(SETTLE_MS),
+  );
+  await Promise.race([ready, wait(quick ? QUICK_MAX_WAIT_MS : MAX_WAIT_MS)]);
+
+  // While still hidden: e.g. land on /#contact without a visible jump. Capped like the rest of
+  // the gate, so it can never hold the page.
+  if (beforeReveal) await Promise.race([Promise.resolve(beforeReveal()).catch(() => undefined), wait(3000)]);
+
+  try {
+    sessionStorage.setItem(VISITED, '1');
+  } catch {
+    /* private mode: every visit is a first one */
+  }
+
+  if (reducedMotion || !overlay) {
+    overlay?.remove();
+    html.classList.remove('hero-wait');
+    lockClasses(false);
     return;
   }
 
+  // The boxes fade, then the overlay lifts.
   overlay.classList.add('is-ready');
-  const remove = () => overlay.remove();
-  overlay.addEventListener('transitionend', remove, { once: true });
-  window.setTimeout(remove, REVEAL_MS + 200);
-  window.setTimeout(() => html.classList.remove('is-revealing'), REVEAL_MS + 100);
+  if (!quick) await wait(BOXES_OUT_MS);
+  overlay.classList.add('is-lifting');
+
+  // The hero's entrance, as the lift uncovers it.
+  window.setTimeout(() => {
+    html.classList.add('hero-in');
+    html.classList.remove('hero-wait');
+    window.setTimeout(() => html.classList.remove('hero-in'), HERO_MS);
+  }, LIFT_MS * HERO_AT);
+
+  await wait(LIFT_MS);
+  overlay.remove();
+  lockClasses(false);
 };

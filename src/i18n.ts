@@ -32,7 +32,13 @@ export const storeLang = (value: Lang) => {
 export const tr = <T>(fr: T, en: T): T => (current === 'en' ? en : fr);
 
 /** Switch language from the menu or footer: remember it and rebuild the page. */
+/** Stores the choice and reloads into it; the page first fades to black, like a turned page. */
 export const switchLang = (next: Lang) => {
   storeLang(next);
-  window.location.reload();
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    window.location.reload();
+    return;
+  }
+  document.documentElement.classList.add('is-leaving');
+  window.setTimeout(() => window.location.reload(), 250);
 };

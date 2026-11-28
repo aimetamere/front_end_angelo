@@ -1,10 +1,10 @@
+import { chapterHref, getChapters } from './chapters';
 import { lang, switchLang, tr } from './i18n';
-import { getLinks, renderLink } from './links';
+import { getLinks, onTeamPage } from './links';
 
 /**
- * FR/EN switch, shown in the menu and the footer. French is the left/off side,
- * English the right/on side. Every copy is wired by one delegated listener in mountHeader;
- * activating it goes through switchLang (stores the choice and reloads into the other language).
+ * FR/EN switch, in the bar. French is the left/off side, English the right/on side. Activating
+ * it goes through switchLang (stores the choice and reloads into the other language).
  */
 export const renderLangToggle = () => `
   <button class="lang-toggle" type="button" role="switch" aria-checked="${lang() === 'en'}" aria-label="${tr('Langue : français', 'Language: English')}">
@@ -16,124 +16,142 @@ export const renderLangToggle = () => `
   </button>
 `;
 
-export const mountHeader = (root: HTMLElement) => {
-  root.insertAdjacentHTML(
-    'afterbegin',
-    `
-    <header class="site-header">
-      <a href="${getLinks()[0].href}" class="site-header-logo">
-        <img src="/logo_white.png" alt="À Table — By Angelo" />
-      </a>
-      <button class="menu-bars site-header-toggle" type="button" aria-label="${tr('Ouvrir le menu', 'Open the menu')}" aria-expanded="false" aria-controls="site-drawer">
-        <span class="bar bar--top" aria-hidden="true"></span>
-        <span class="bar bar--middle" aria-hidden="true"></span>
-        <span class="bar bar--bottom" aria-hidden="true"></span>
-      </button>
-    </header>
+/** The logo as the wordmark, painted in paper through a mask (the file itself is white). */
+export const renderWordmark = (className: string) => `
+  <a href="${getLinks()[0].href}" class="wordmark ${className}">
+    <span class="wordmark-mark" role="img" aria-label="À Table — By Angelo"></span>
+  </a>
+`;
 
-    <div class="drawer-overlay"></div>
-    <div class="drawer-clip">
-      <div class="drawer" id="site-drawer" role="dialog" aria-label="Menu" inert>
-        <nav class="drawer-inner">
-          <div class="drawer-lang">${renderLangToggle()}</div>
-          <ul class="drawer-links">
-            ${getLinks()
-              .map((link) => `<li>${renderLink(link)}</li>`)
-              .join('')}
-          </ul>
-        </nav>
-      </div>
+/**
+ * The open menu is the four chapter title columns, the same objects as the run's spines: the
+ * name turned to read upward, the number and square at the foot, each a link to its chapter.
+ * Below 1024px they are four rows with the name horizontal.
+ */
+const renderMenu = () => `
+  <div class="menu" id="site-menu" role="dialog" aria-modal="true" aria-label="Menu" hidden data-lenis-prevent>
+    <button class="menu-close menu-extra label-link" type="button">${tr('Fermer', 'Close')}</button>
+    <nav class="menu-columns" aria-label="${tr('Chapitres', 'Chapters')}">
+      ${getChapters()
+        .map(
+          ({ num, id, label, thumb }, i) => `
+        <a class="menu-col${id === 'qui' || id === 'quoi' ? ' menu-col--italic' : ''}" href="${chapterHref(id)}" style="--i: ${i}">
+          <img class="menu-col-photo" src="${thumb}" alt="" loading="lazy" decoding="async" data-gate-skip />
+          <span class="menu-col-mask"><span class="menu-col-word">${label}</span></span>
+          <span class="menu-col-tag">${num}<span class="index-square" aria-hidden="true"></span></span>
+        </a>`,
+        )
+        .join('')}
+    </nav>
+    <div class="menu-more menu-extra">
+      <a class="label-link" href="/team.html"${onTeamPage() ? ' aria-current="page"' : ''}>${tr('L’équipe', 'Team')}</a>
+      <a class="label-link" href="${chapterHref('contact')}">Contact</a>
     </div>
-  `,
-  );
+  </div>
+`;
 
-  const header = root.querySelector<HTMLElement>('.site-header')!;
-  const toggle = root.querySelector<HTMLButtonElement>('.site-header-toggle')!;
-  const drawer = root.querySelector<HTMLElement>('.drawer')!;
-  const overlay = root.querySelector<HTMLElement>('.drawer-overlay')!;
+/**
+ * The menu overlay, on every page. On the homepage there is no bar: each chapter's frame carries
+ * Menu and Contact (story.ts). The team page keeps its thin bar.
+ */
+export const mountHeader = (root: HTMLElement) => {
+  const bar = onTeamPage()
+    ? `
+    <header class="site-header">
+      ${renderWordmark('site-header-logo')}
+      <div class="site-header-actions">
+        ${renderLangToggle()}
+        <button class="site-header-menu label-link" type="button" data-menu-open aria-expanded="false" aria-controls="site-menu">Menu</button>
+        <a class="site-header-contact label-link" href="${chapterHref('contact')}">Contact</a>
+      </div>
+    </header>`
+    : '';
+  root.insertAdjacentHTML('afterbegin', `${bar}${renderMenu()}`);
 
-  const isOpen = () => document.body.classList.contains('drawer-open');
+  const menu = root.querySelector<HTMLElement>('.menu')!;
+  const close = menu.querySelector<HTMLButtonElement>('.menu-close')!;
+  const html = document.documentElement;
+  let opener: HTMLElement | null = null;
 
-  // The menu's top-right corner is the three-line button: it comes out of the button and goes
-  // back into it. Measured from the button itself, never from the header bar.
-  const alignDrawer = () => {
-    const button = toggle.getBoundingClientRect();
-    const rootStyle = document.documentElement.style;
-    // Fixed boxes are placed against the viewport without the scrollbar: clientWidth.
-    const viewportWidth = document.documentElement.clientWidth;
-    rootStyle.setProperty('--menu-top', `${button.top + button.height / 2}px`);
-    rootStyle.setProperty('--menu-right', `${viewportWidth - button.right}px`);
-    rootStyle.setProperty('--menu-button', `${button.width}px`);
-    // Room from the button back to just past the logo: the line never slides under the logo.
-    const logo = header.querySelector('.site-header-logo')!.getBoundingClientRect();
-    rootStyle.setProperty('--menu-room', `${button.right - logo.right - 24}px`);
-    // Phones: the line runs just under the bar, on the bar's colour.
-    rootStyle.setProperty('--menu-bar-bottom', `${header.getBoundingClientRect().bottom}px`);
-    // The menu wears the header's current colours (they follow the section under the header).
-    const headerStyle = getComputedStyle(header);
-    rootStyle.setProperty('--menu-fg', headerStyle.color);
-    rootStyle.setProperty('--menu-bg', headerStyle.getPropertyValue('--header-bg').trim());
-  };
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let state = false;
+  let hideTimer = 0;
 
-  const setOpen = (open: boolean) => {
-    if (open) alignDrawer();
-    document.body.classList.toggle('drawer-open', open);
-    drawer.inert = !open;
-    toggle.setAttribute('aria-expanded', String(open));
-    toggle.setAttribute(
-      'aria-label',
-      open ? tr('Fermer le menu', 'Close the menu') : tr('Ouvrir le menu', 'Open the menu'),
-    );
+  const isOpen = () => state;
+
+  /* Opening: the columns slide in from the right one after another, then the names rise out of
+     their masks, then Fermer and the links fade in (CSS, on .is-open). Closing runs it backwards;
+     the dialog is hidden once the last column has left. Lenis is released at once, so a chosen
+     chapter is already being scrolled to while the columns leave. */
+  const setOpen = (open: boolean, returnFocus = true) => {
+    if (open === state) return;
+    state = open;
+    window.clearTimeout(hideTimer);
     if (open) {
-      drawer.querySelector<HTMLElement>('.drawer-links a')?.focus({ preventScroll: true });
+      menu.hidden = false;
+      void menu.offsetWidth; // the closed pose is laid out before the transition starts
+      menu.classList.add('is-open');
     } else {
-      toggle.focus({ preventScroll: true });
+      menu.classList.remove('is-open');
+      // Names back (--dur-fast), then from 0.15s the four columns, last first, 70ms apart, --dur
+      // each: 0.15 + 3 × 0.07 + 0.6 ≈ 0.96s.
+      hideTimer = window.setTimeout(() => (menu.hidden = true), still.matches ? 0 : 1000);
     }
+    html.classList.toggle('menu-open', open);
+    document.querySelectorAll('[data-menu-open]').forEach((button) => button.setAttribute('aria-expanded', String(open)));
+    // Lenis holds the page still while the menu covers it (smooth-scroll.ts).
+    document.dispatchEvent(new CustomEvent('menu:toggle', { detail: open }));
+    if (open) close.focus({ preventScroll: true });
+    else if (returnFocus) opener?.focus({ preventScroll: true });
   };
 
-  toggle.addEventListener('click', () => setOpen(!isOpen()));
+  // Every Menu control on the page (one per chapter frame, or the team page's bar).
+  document.addEventListener('click', (event) => {
+    const button = (event.target as Element).closest<HTMLElement>('[data-menu-open]');
+    if (!button) return;
+    opener = button;
+    setOpen(true);
+  });
+  close.addEventListener('click', () => setOpen(false));
 
-  // The logo starts larger on the first screen and settles to its normal size once the page
-  // scrolls. It is a transform, so the header bar keeps its height and nothing below moves.
-  const markTop = () => header.classList.toggle('is-top', window.scrollY < 8);
-  markTop();
-  window.addEventListener('scroll', markTop, { passive: true });
-  overlay.addEventListener('click', () => setOpen(false));
-  drawer.querySelectorAll('.drawer-links a').forEach((link) => {
-    link.addEventListener('click', () => setOpen(false));
+  // A click on the overlay itself (not on a link) closes it.
+  menu.addEventListener('click', (event) => {
+    const target = event.target as Element;
+    if (target.closest('a, button')) return;
+    if (target === menu) setOpen(false);
   });
 
-  // The link to the page you are on stays put.
-  drawer.querySelectorAll<HTMLAnchorElement>('a[aria-current="page"]').forEach((link) => {
-    link.addEventListener('click', (event) => event.preventDefault());
+  // Choosing a destination closes the menu first, so the page can scroll to it.
+  menu.querySelectorAll<HTMLAnchorElement>('a').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      if (link.getAttribute('aria-current') === 'page') event.preventDefault();
+      setOpen(false, false);
+    });
   });
 
-  // Menu and footer switches both land here.
+  document.addEventListener('keydown', (event) => {
+    if (!isOpen()) return;
+    if (event.key === 'Escape') {
+      setOpen(false);
+      return;
+    }
+    // Focus stays inside the overlay while it is open.
+    if (event.key === 'Tab') {
+      const focusable = [...menu.querySelectorAll<HTMLElement>('a, button')];
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+  });
+
+  // The language switch (menu, team bar, footer).
   document.addEventListener('click', (event) => {
     if ((event.target as Element).closest('.lang-toggle')) switchLang(lang() === 'en' ? 'fr' : 'en');
   });
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && isOpen()) setOpen(false);
-  });
-  window.addEventListener('resize', () => {
-    if (isOpen()) alignDrawer();
-  });
-
-  // The page scrolls with the menu open: keep the menu on the button and in the colours of the
-  // section now under the header (header-theme.ts updates those on the same scroll).
-  let realignQueued = false;
-  window.addEventListener(
-    'scroll',
-    () => {
-      if (!isOpen() || realignQueued) return;
-      realignQueued = true;
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          realignQueued = false;
-          if (isOpen()) alignDrawer();
-        }),
-      );
-    },
-    { passive: true },
-  );
 };

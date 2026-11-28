@@ -9,6 +9,10 @@ interface Member {
   color: string;
 }
 
+// The team colours the dashboard can pick. Anything else is shown in sage.
+const CARD_COLORS = ['sage', 'cream', 'pastel-blue', 'olive'];
+const cardColor = (color?: string) => `var(--color-${color && CARD_COLORS.includes(color) ? color : 'sage'})`;
+
 // A function so the copy is picked in the visitor's language at render time.
 const getMembers = (): Member[] => {
   const fromApi = getContent()?.collections?.team;
@@ -18,7 +22,7 @@ const getMembers = (): Member[] => {
     role: tr(member.role?.fr ?? '', member.role?.en || member.role?.fr || ''),
     description: tr(member.description?.fr ?? '', member.description?.en || member.description?.fr || ''),
     photo: member.photo?.url ?? '/icons/portiait.png',
-    color: `var(--color-${member.color ?? 'sage'})`,
+    color: cardColor(member.color),
   }));
 };
 
