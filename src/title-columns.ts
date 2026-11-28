@@ -1,5 +1,6 @@
 import { chapterHref, getChapters } from './chapters';
 import { tr } from './i18n';
+import { mountImageReveal } from './image-reveal';
 
 /**
  * Desktop run: the four chapter title columns, once, in one fixed layer above the run.
@@ -14,10 +15,10 @@ import { tr } from './i18n';
  * still while the chapter is read and the next one arrives. Reaching a stop is a clamp, not an
  * animation: it stops in that frame. A parked column's style is not written again.
  *
- * Hover (a mouse, once the scroll has rested ~120ms): the column's box is always its open width;
- * the closed column is a clip-path showing only its strip at the visible edge, and the sneak look
- * (the chapter's photograph and its one sentence) opens by animating that clip to nothing. No
- * width or margin ever changes, so nothing else moves.
+ * Hover, in the hero only, with a mouse, once the run has rested ~120ms: the chapter's photo
+ * follows the pointer (image-reveal.ts). It fades out the moment the run moves (the columns slide
+ * under a still mouse) and comes back only when the mouse moves. In the chapters a column has no
+ * hover effect.
  *
  * It is shown only with html.run-on (CSS); below 1024px and with reduced motion each chapter
  * opens with its name as a horizontal heading instead.
@@ -26,17 +27,16 @@ export interface TitleColumns {
   /** Writes the columns for this frame: the track's offset (px) and the panels' lefts (px),
    *  panel 0 being the hero and panel i chapter i. */
   place: (trackX: number, lefts: readonly number[], at: number) => void;
-  /** Every frame: tells the columns whether the run is still or moving (hover waits for rest). */
+  /** Every frame: tells the columns whether the run is still or moving (the reveal waits for rest). */
   tick: (time: number) => void;
   /** Sizes, read on resize, fonts ready and when the run turns on; never in the frame loop. */
   measure: () => void;
   reset: () => void;
 }
 
-/** A column's closed and open widths in rem; style.css --col and --col-open must say the same. */
+/** A column's width in rem; style.css --col must say the same. */
 const COL_REM = 4.5;
-const OPEN_REM = 16;
-/** The scroll has rested this long before a hover may open a sneak look. */
+/** The run has rested this long before a hover may show the reveal. */
 const REST_MS = 120;
 
 export const mountTitleColumns = (): TitleColumns => {
@@ -46,12 +46,8 @@ export const mountTitleColumns = (): TitleColumns => {
   layer.setAttribute('aria-label', tr('Chapitres', 'Chapters'));
   layer.innerHTML = chapters
     .map(
-      ({ id, num, label, thumb, line }, i) => `
+      ({ id, num, label }, i) => `
     <a class="title-col${id === 'qui' || id === 'quoi' ? ' title-col--italic' : ''}" href="${chapterHref(id)}" style="--i: ${i}">
-      <span class="title-col-peek" aria-hidden="true">
-        <img src="${thumb}" alt="" width="1200" height="800" decoding="async" loading="lazy" data-gate-skip />
-        <span class="title-col-line">${line}</span>
-      </span>
       <span class="title-col-strip">
         <span class="title-col-word">${label}</span>
         <span class="title-col-tag">${num}<span class="index-square" aria-hidden="true"></span></span>
@@ -65,7 +61,6 @@ export const mountTitleColumns = (): TitleColumns => {
 
   // Measured outside the frame loop.
   let unit = 0;
-  let open = 0;
   let width = 0;
   let dpr = 1;
   const snap = (x: number) => Math.round(x * dpr) / dpr;
@@ -75,16 +70,15 @@ export const mountTitleColumns = (): TitleColumns => {
   const onLeft = columns.map(() => false);
   let current = -1;
 
-  // Rest and hover.
+  // Rest.
   let lastTrackX = NaN;
   let lastMove = 0;
   let still = false;
-  let hovered: HTMLElement | null = null;
+  const reveal = mountImageReveal();
 
   const measure = () => {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     unit = COL_REM * rem;
-    open = OPEN_REM * rem;
     width = layer.clientWidth;
     dpr = window.devicePixelRatio || 1;
     lastX.fill(NaN);
@@ -94,8 +88,8 @@ export const mountTitleColumns = (): TitleColumns => {
     if (value === still) return;
     still = value;
     layer.classList.toggle('is-still', still);
-    if (!still) columns.forEach((column) => column.classList.remove('is-peek'));
-    else if (hovered) hovered.classList.add('is-peek');
+    // A photo must not hang over the wrong name while the columns slide.
+    if (!still) reveal.hide();
   };
 
   const place = (trackX: number, lefts: readonly number[], at: number) => {
@@ -118,15 +112,15 @@ export const mountTitleColumns = (): TitleColumns => {
         column.classList.toggle('is-left', isLeft);
         lastX[index] = NaN;
       }
-      // The box is the open width; on the right stack its visible strip is its right edge.
-      const boxX = isLeft ? x : snap(x - (open - unit));
-      if (boxX === lastX[index]) return;
-      lastX[index] = boxX;
-      column.style.transform = `translate3d(${boxX}px, 0, 0)`;
+      if (x === lastX[index]) return;
+      lastX[index] = x;
+      column.style.transform = `translate3d(${x}px, 0, 0)`;
     });
     const nowCurrent = Math.round(at);
     if (nowCurrent !== current) {
       current = nowCurrent;
+      // The reveal shows only in the hero.
+      layer.classList.toggle('at-hero', current === 0);
       columns.forEach((column, index) => {
         const isCurrent = current === index + 1;
         column.classList.toggle('is-current', isCurrent);
@@ -140,18 +134,8 @@ export const mountTitleColumns = (): TitleColumns => {
     if (!still && lastMove && time - lastMove >= REST_MS) setStill(true);
   };
 
-  // Hover with a mouse: remembered while the run moves, opened once it rests.
-  columns.forEach((column) => {
-    column.addEventListener('pointerenter', (event) => {
-      if (event.pointerType !== 'mouse') return;
-      hovered = column;
-      if (still) column.classList.add('is-peek');
-    });
-    column.addEventListener('pointerleave', () => {
-      if (hovered === column) hovered = null;
-      column.classList.remove('is-peek');
-    });
-  });
+  // The chapter's photo follows the mouse: in the hero, with the run at rest.
+  columns.forEach((column, index) => reveal.attach(column, index, () => still && current === 0));
 
   const reset = () => {
     current = -1;
@@ -160,7 +144,8 @@ export const mountTitleColumns = (): TitleColumns => {
     onLeft.fill(false);
     columns.forEach((column) => {
       column.style.transform = '';
-      column.classList.remove('is-left', 'is-current', 'is-peek');
+      column.classList.remove('is-left', 'is-current');
+      layer.classList.remove('at-hero');
       column.removeAttribute('aria-current');
     });
   };

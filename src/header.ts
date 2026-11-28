@@ -1,6 +1,10 @@
 import { chapterHref, getChapters } from './chapters';
+import { snapRunToScroll } from './hscroll';
 import { lang, switchLang, tr } from './i18n';
 import { getLinks, onTeamPage } from './links';
+import { afterJump, morphClose, morphOpen } from './menu-morph';
+import { scrollTopFor } from './scroll-target';
+import { jumpTo } from './smooth-scroll';
 
 /**
  * FR/EN switch, in the bar. French is the left/off side, English the right/on side. Activating
@@ -16,7 +20,7 @@ export const renderLangToggle = () => `
   </button>
 `;
 
-/** The logo as the wordmark, painted in paper through a mask (the file itself is white). */
+/** The logo as the wordmark, painted through a mask (the file itself is white): olive on light grounds. */
 export const renderWordmark = (className: string) => `
   <a href="${getLinks()[0].href}" class="wordmark ${className}">
     <span class="wordmark-mark" role="img" aria-label="À Table — By Angelo"></span>
@@ -34,9 +38,11 @@ const renderMenu = () => `
     <nav class="menu-columns" aria-label="${tr('Chapitres', 'Chapters')}">
       ${getChapters()
         .map(
-          ({ num, id, label, thumb }, i) => `
+          ({ num, id, label, reveal }, i) => `
         <a class="menu-col${id === 'qui' || id === 'quoi' ? ' menu-col--italic' : ''}" href="${chapterHref(id)}" style="--i: ${i}">
-          <img class="menu-col-photo" src="${thumb}" alt="" loading="lazy" decoding="async" data-gate-skip />
+          <span class="menu-col-photo" aria-hidden="true">
+            <img src="${reveal.src}" alt="" width="1200" height="800" loading="lazy" decoding="async" data-gate-skip />
+          </span>
           <span class="menu-col-mask"><span class="menu-col-word">${label}</span></span>
           <span class="menu-col-tag">${num}<span class="index-square" aria-hidden="true"></span></span>
         </a>`,
@@ -79,28 +85,80 @@ export const mountHeader = (root: HTMLElement) => {
 
   const isOpen = () => state;
 
-  /* Opening: the columns slide in from the right one after another, then the names rise out of
-     their masks, then Fermer and the links fade in (CSS, on .is-open). Closing runs it backwards;
-     the dialog is hidden once the last column has left. Lenis is released at once, so a chosen
-     chapter is already being scrolled to while the columns leave. */
-  const setOpen = (open: boolean, returnFocus = true) => {
+  // A hovered column uncovers its chapter's photo, fixed at the top of the column (CSS, on
+  // .is-ready): only once the menu is fully open, and gone the moment closing starts.
+  let readyTimer = 0;
+  const setReady = (value: boolean) => {
+    window.clearTimeout(readyTimer);
+    menu.classList.toggle('is-ready', value);
+  };
+
+  /* Desktop run (title columns on the page, motion allowed): the title columns themselves grow
+     into the menu and shrink back into it (menu-morph.ts). Lenis is held from the first frame of
+     opening to the last frame of closing; a chapter chosen in the menu is jumped to behind it.
+     Elsewhere (below 1024px, touch, the team page, reduced motion): the columns slide in from the
+     right one after another, then the names rise out of their masks, then Fermer and the links
+     fade in (CSS, on .is-open); closing runs it backwards and the dialog is hidden once the last
+     column has left; Lenis is released at once, so a chosen chapter is already being scrolled to
+     while the columns leave. With reduced motion the menu cross-fades (CSS). */
+  const titleLayer = () => document.querySelector<HTMLElement>('.title-cols');
+  const morphs = () =>
+    html.classList.contains('run-on') && !still.matches && Boolean(titleLayer()) && typeof menu.animate === 'function';
+
+  const announce = (open: boolean) => {
+    html.classList.toggle('menu-open', open);
+    document.querySelectorAll('[data-menu-open]').forEach((button) => button.setAttribute('aria-expanded', String(open)));
+  };
+  // Lenis holds the page still while the menu covers it (smooth-scroll.ts).
+  const holdPage = (hold: boolean) => document.dispatchEvent(new CustomEvent('menu:toggle', { detail: hold }));
+
+  const setOpen = (open: boolean, returnFocus = true, target?: HTMLElement) => {
     if (open === state) return;
     state = open;
     window.clearTimeout(hideTimer);
+    announce(open);
+    setReady(false);
+
+    if (morphs()) {
+      const layer = titleLayer()!;
+      if (open) {
+        holdPage(true);
+        void morphOpen(menu, layer).then((done) => {
+          if (!done || !state) return;
+          setReady(true);
+          close.focus({ preventScroll: true });
+        });
+      } else {
+        const before = target
+          ? async () => {
+              jumpTo(scrollTopFor(target));
+              snapRunToScroll();
+              await afterJump();
+            }
+          : undefined;
+        void morphClose(menu, layer, { before }).then((done) => {
+          if (!done || state) return;
+          holdPage(false);
+          if (returnFocus) opener?.focus({ preventScroll: true });
+        });
+      }
+      return;
+    }
+
     if (open) {
       menu.hidden = false;
       void menu.offsetWidth; // the closed pose is laid out before the transition starts
       menu.classList.add('is-open');
+      // The last column lands and its name rises by about 1s (0.35 + 3 × 0.07 + 0.6); reduced
+      // motion never shows the reveal.
+      readyTimer = window.setTimeout(() => setReady(true), 1000);
     } else {
       menu.classList.remove('is-open');
       // Names back (--dur-fast), then from 0.15s the four columns, last first, 70ms apart, --dur
-      // each: 0.15 + 3 × 0.07 + 0.6 ≈ 0.96s.
-      hideTimer = window.setTimeout(() => (menu.hidden = true), still.matches ? 0 : 1000);
+      // each: 0.15 + 3 × 0.07 + 0.6 ≈ 0.96s. Reduced motion: a 200ms cross-fade.
+      hideTimer = window.setTimeout(() => (menu.hidden = true), still.matches ? 200 : 1000);
     }
-    html.classList.toggle('menu-open', open);
-    document.querySelectorAll('[data-menu-open]').forEach((button) => button.setAttribute('aria-expanded', String(open)));
-    // Lenis holds the page still while the menu covers it (smooth-scroll.ts).
-    document.dispatchEvent(new CustomEvent('menu:toggle', { detail: open }));
+    holdPage(open);
     if (open) close.focus({ preventScroll: true });
     else if (returnFocus) opener?.focus({ preventScroll: true });
   };
@@ -121,10 +179,19 @@ export const mountHeader = (root: HTMLElement) => {
     if (target === menu) setOpen(false);
   });
 
-  // Choosing a destination closes the menu first, so the page can scroll to it.
+  // Choosing a destination closes the menu first, so the page can scroll to it. On the desktop
+  // run the page jumps there behind the menu and the columns fold onto their places there.
   menu.querySelectorAll<HTMLAnchorElement>('a').forEach((link) => {
     link.addEventListener('click', (event) => {
       if (link.getAttribute('aria-current') === 'page') event.preventDefault();
+      const hash = link.getAttribute('href') ?? '';
+      const target = hash.startsWith('#') ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+      if (target && morphs()) {
+        event.preventDefault();
+        history.pushState(null, '', hash);
+        setOpen(false, false, target);
+        return;
+      }
       setOpen(false, false);
     });
   });

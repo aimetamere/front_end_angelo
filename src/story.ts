@@ -38,6 +38,17 @@ const spine = ({ id, num, label }: Chapter) => `
 const line = (text: string) => `<p class="chapter-line" data-reveal="title">${text}</p>`;
 
 /**
+ * Menu and Contact, at the top of every section (the page has no other header). It belongs to its
+ * section, not to the window: on the desktop run it slides in and out with its panel, below 1024px
+ * it scrolls away with its section. On the form, Contact is the current page.
+ */
+const sectionTop = (current = false) => `
+  <nav class="frame-top section-top" aria-label="${tr('Navigation de la section', 'Section navigation')}">
+    <button class="frame-menu label-link" type="button" data-menu-open aria-controls="site-menu" aria-expanded="false">Menu</button>
+    <a class="frame-contact label-link" href="#contact"${current ? ' aria-current="page"' : ''}>Contact</a>
+  </nav>`;
+
+/**
  * The first screen: the photograph full-bleed, the name À TABLE centred, the signature under it,
  * the catering line under that. Menu and Contact at the top (the page has no other header).
  * On the desktop run the four title columns stand to its right; below 1024px the chapter list
@@ -47,10 +58,7 @@ const renderHero = (photo: string) => `
   <section class="run-panel hero" data-chapter="" style="--before: 0" aria-labelledby="hero-title">
     <div class="frame-picture">
       <figure class="frame-photo">${photo}</figure>
-      <div class="frame-top">
-        <button class="frame-menu label-link" type="button" data-menu-open aria-controls="site-menu" aria-expanded="false">Menu</button>
-        <a class="frame-contact label-link" href="#contact">Contact</a>
-      </div>
+      ${sectionTop()}
       <div class="frame-name">
         <h1 class="frame-title" id="hero-title">À TABLE</h1>
         <img class="frame-signature" src="/signature.png" width="599" height="360" alt="${tr('Signature', 'Signature')}" decoding="async" loading="eager" />
@@ -93,6 +101,7 @@ const field = (id: string, label: string, control: string) => `
 
 const renderForm = (head: string) => `
   <section class="run-panel chapter chapter--contact contact" id="contact" data-chapter="" style="--before: 4" aria-labelledby="contact-title">
+    ${sectionTop(true)}
     ${head}
     <div class="contact-card" data-reveal="text">
     <h2 class="chapter-title" id="contact-title">${tr('Racontez-nous', 'Tell us about it')}</h2>
@@ -205,6 +214,7 @@ export const renderStory = () => {
           ${renderHero(hero)}
 
           <section class="run-panel chapter-page" id="${why.id}" data-chapter="${why.id}" style="--before: 0">
+            ${sectionTop()}
             ${spine(why)}
             <div class="chapter chapter-main chapter--why">
             <div class="why-text">
@@ -225,6 +235,7 @@ export const renderStory = () => {
           </section>
 
           <section class="run-panel chapter-page" id="${who.id}" data-chapter="${who.id}" style="--before: 1">
+            ${sectionTop()}
             ${spine(who)}
             <div class="chapter chapter-main chapter--who">
             <div class="chapter-content chapter-content--page">
@@ -238,6 +249,7 @@ export const renderStory = () => {
           </section>
 
           <section class="run-panel chapter-page" id="${what.id}" data-chapter="${what.id}" style="--before: 2">
+            ${sectionTop()}
             ${spine(what)}
             <div class="chapter chapter-main chapter--what">
             <div class="what-text">
@@ -259,6 +271,7 @@ export const renderStory = () => {
           </section>
 
           <section class="run-panel chapter-page" id="${how.id}" data-chapter="${how.id}" style="--before: 3">
+            ${sectionTop()}
             ${spine(how)}
             <div class="chapter chapter-main chapter--how">
             <div class="how-text">

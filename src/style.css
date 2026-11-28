@@ -22,21 +22,29 @@
   font-display: swap;
 }
 
-/* A dark, aged dining room: brown and cream only. The photographs carry the colour. */
+/* Minimal: one ground everywhere (--color-ground), black type, the photographs. The brand card's
+   colours (README/color-code.png) appear only when a chapter title is pointed at or focused:
+   Pourquoi ? olive, Qui ? sage, Quoi ? pastel blue, Comment ? crème. The logo stays olive. The
+   older role names below are kept, because every rule and the team API use them. */
 :root {
-  --color-soil: #1a120e; /* page ground, the darkest brown */
-  --color-bark: #2c211b; /* raised panels, the menu */
-  --color-umber: #5c4033; /* rules; labels on cream */
-  --color-brass: #a68456; /* the one accent: numbers, focus rings, small rules */
-  --color-paper: #e7d7c3; /* text on dark */
-  --color-paper-deep: #cbb89a; /* secondary text */
-  --color-ink: #1c1410; /* text on a cream panel */
-
-  /* Team colours only: the team API picks one per card. The page chrome never uses them. */
+  /* The card. */
   --color-olive: #a6a57a;
   --color-sage: #c4d1c6;
   --color-cream: #e4d9c5;
   --color-pastel-blue: #98bad5;
+  --color-black: #111111;
+  --color-white: #ffffff;
+  --color-on-photo: #ffffff;
+  --color-ground: #ded5c9;
+
+  /* Roles. */
+  --color-soil: var(--color-ground); /* page ground, html background, Safari bars */
+  --color-bark: var(--color-ground); /* raised panels, the menu overlay */
+  --color-umber: rgb(17 17 17 / 18%); /* hairlines and rules */
+  --color-brass: var(--color-black); /* numbers, focus rings, the small squares */
+  --color-paper: var(--color-black); /* main text */
+  --color-paper-deep: rgb(17 17 17 / 72%); /* secondary text */
+  --color-ink: var(--color-black);
 
   --font-title: 'Cormorant Garamond', Georgia, serif;
   --font-body: 'Jost', system-ui, sans-serif;
@@ -69,7 +77,7 @@ textarea {
 html {
   /* The dark ground runs everywhere, under Safari's bars too: never a cream band. */
   background: var(--color-soil);
-  color-scheme: dark;
+  color-scheme: light;
   /* Vertical scrolling and pinch-zoom only: a sideways nudge on a photo never steals the
      vertical gesture. No overscroll-behavior here, so the iOS rubber-band stays. */
   touch-action: pan-y pinch-zoom;
@@ -134,7 +142,7 @@ h3 {
   font-family: var(--font-body);
   font-size: 0.8rem;
   font-weight: 500;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
@@ -164,7 +172,7 @@ h3 {
   gap: 1rem;
   height: calc(var(--bar) + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) var(--gutter) 0;
-  border-bottom: 1px solid rgb(92 64 51 / 55%);
+  border-bottom: 1px solid rgb(17 17 17 / 55%);
   background: var(--color-soil);
   color: var(--color-paper);
 }
@@ -174,12 +182,13 @@ h3 {
   flex-shrink: 0;
 }
 
-/* The logo file is white: it is used as a mask and painted in paper. */
+/* The logo file is white: it is used as a mask and painted in the card's olive on light grounds
+   (white on a photograph or on olive, as on the card). */
 .wordmark-mark {
   display: block;
   height: 2.5rem;
   aspect-ratio: 733 / 511;
-  background: var(--color-paper);
+  background: var(--color-olive);
   -webkit-mask: url('/logo_white.png') center / contain no-repeat;
   mask: url('/logo_white.png') center / contain no-repeat;
 }
@@ -212,7 +221,7 @@ h3 {
   bottom: 0.7rem;
   left: 0;
   height: 1px;
-  background: var(--color-brass);
+  background: currentColor;
   transform: scaleX(0);
   transform-origin: left;
   transition: transform var(--dur-fast) var(--ease-out);
@@ -300,8 +309,9 @@ h3 {
   }
 }
 
-/* The open menu: the four chapter title columns, black with cream hairlines, filling the screen.
-   One continuous movement: each column drags a black sheet behind it (::after), so the first
+/* The open menu: the four chapter title columns in the chapters' own colours (cream, sage, pastel
+   blue, olive), black words and hairlines, filling the screen.
+   One continuous movement: each column drags a sheet of its colour behind it (::after), so the first
    column's edge sweeps the page away in one stroke and the others glide in over that sheet, with
    no gap opening between them. The stages overlap: names start rising while their column is
    still settling, the extras follow on.
@@ -338,16 +348,17 @@ h3 {
   gap: 1.75rem;
   min-width: 0;
   padding: 2rem 0 5.5rem;
-  background: var(--color-soil);
+  background-color: var(--color-ground);
   color: var(--color-paper);
   text-decoration: none;
   transform: translate3d(100vw, 0, 0);
   transition:
     transform var(--dur) var(--ease-in-out) var(--col-out),
-    flex-grow var(--dur) var(--ease-out);
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
 }
 
-/* The black sheet each column drags behind it: later columns pass over it, never over the page. */
+/* The sheet each column drags behind it: later columns pass over it, never over the page. */
 .menu-col::after {
   content: '';
   position: absolute;
@@ -355,37 +366,99 @@ h3 {
   bottom: 0;
   left: 100%;
   width: 100vw;
-  background: var(--color-soil);
+  background: var(--color-ground);
   pointer-events: none;
 }
 
+/* Each chapter's brand colour: used only as the thin inner edge of its photo when a mouse is on
+   its name (image-reveal.ts). Text and hairlines stay black at all times; keyboard focus gets the
+   site's focus outline. Pourquoi ? olive, Qui ? sage, Quoi ? pastel blue, Comment ? crème. */
+:is(.menu-col, .title-col, .index-list > li):nth-child(1) {
+  --chapter-hover: var(--color-olive);
+}
+
+:is(.menu-col, .title-col, .index-list > li):nth-child(2) {
+  --chapter-hover: var(--color-sage);
+}
+
+:is(.menu-col, .title-col, .index-list > li):nth-child(3) {
+  --chapter-hover: var(--color-pastel-blue);
+}
+
+:is(.menu-col, .title-col, .index-list > li):nth-child(4) {
+  --chapter-hover: var(--color-cream);
+}
+
+/* The hairline between columns is drawn inside the column, not as a border, so the four columns
+   share the width in whole pixels and the menu's grown columns land exactly on the strips. */
 .menu-col + .menu-col {
-  border-left: 1px solid rgb(231 215 195 / 40%);
+  box-shadow: inset 1px 0 0 var(--color-umber);
 }
 
 .menu.is-open .menu-col {
   transform: none;
   transition:
     transform var(--dur) var(--ease-out) calc(var(--i) * var(--stagger)),
-    flex-grow var(--dur) var(--ease-out);
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
 }
 
-/* The chapter's photograph, faint inside its column, on hover with a mouse. */
+/* The chapter's photo, fixed at the top of its own column, below Fermer and clear of the name:
+   a hovered column uncovers it from the bottom up once the menu is fully open (.is-ready,
+   header.ts). It belongs to the column: it travels with it in the morph and never follows the
+   mouse. The columns never change width.
+   It sits in the column's own flow, above the name (which stays at the foot): on a short screen
+   with a long name the photo gives way and shrinks, so it can never cover the name. */
 .menu-col-photo {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  flex: 0 1 auto;
+  align-self: stretch;
+  min-height: 0;
+  max-height: 34vh;
+  aspect-ratio: 4 / 3;
+  margin: calc(env(safe-area-inset-top) + 3rem) var(--gutter) auto;
+  overflow: hidden;
+  opacity: 0;
+  clip-path: inset(100% 0 0 0);
+  pointer-events: none;
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    clip-path var(--dur) var(--ease-out);
+}
+
+.menu-col-photo img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* The chapter's colour as a thin inner edge, above the photo. */
+.menu-col-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 2px var(--chapter-hover);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .menu.is-ready .menu-col:hover .menu-col-photo,
+  .menu.is-ready .menu-col:focus-visible .menu-col-photo {
+    opacity: 1;
+    clip-path: inset(0);
+  }
+}
+
+.menu.is-morph .menu-col-photo {
   opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--dur) var(--ease-out);
+  transition: none;
 }
 
 /* The name reads upward; it rises into view from behind the mask. */
 .menu-col-mask {
   position: relative;
   display: block;
+  flex-shrink: 0;
   overflow: hidden;
 }
 
@@ -400,7 +473,10 @@ h3 {
   paint-order: stroke fill;
   writing-mode: vertical-rl;
   transform: translateY(100%) rotate(180deg);
-  transition: transform var(--dur-fast) var(--ease-in-out) calc((3 - var(--i)) * var(--stagger) / 2);
+  transition:
+    transform var(--dur-fast) var(--ease-in-out) calc((3 - var(--i)) * var(--stagger) / 2),
+    color var(--dur-fast) var(--ease-out),
+    -webkit-text-stroke-color var(--dur-fast) var(--ease-out);
 }
 
 .menu-col--italic .menu-col-word {
@@ -410,18 +486,44 @@ h3 {
 .menu.is-open .menu-col-word {
   transform: rotate(180deg);
   /* Each name rises as its column lands. */
-  transition: transform var(--dur) var(--ease-out) calc(var(--i) * var(--stagger) + 0.35s);
+  transition:
+    transform var(--dur) var(--ease-out) calc(var(--i) * var(--stagger) + 0.35s),
+    color var(--dur-fast) var(--ease-out),
+    -webkit-text-stroke-color var(--dur-fast) var(--ease-out);
 }
 
 .menu-col-tag {
   position: relative;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
   font-size: 0.72rem;
   font-weight: 500;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.1em;
   color: var(--color-brass);
+}
+
+/* Desktop run: the menu is the title columns grown (menu-morph.ts). While it morphs the menu sits
+   in its open pose with nothing of its own moving: no transitions, no sheet behind the columns,
+   the names already risen, and no hover (a column's width must not change mid-way). The Web
+   Animations carry the columns from the strips and back. */
+.menu.is-morph .menu-col,
+.menu.is-morph .menu-col-word,
+.menu.is-morph .menu-extra {
+  transition: none !important;
+}
+
+.menu.is-morph .menu-col {
+  pointer-events: none;
+}
+
+.menu.is-morph .menu-col::after {
+  display: none;
+}
+
+.menu.is-morph .menu-col-word {
+  transform: rotate(180deg);
 }
 
 /* Fermer at the top right, L'équipe and Contact at the bottom: in after the names, out first. */
@@ -459,18 +561,6 @@ h3 {
   color: var(--color-paper);
 }
 
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .menu-col:hover,
-  .menu-col:focus-visible {
-    flex-grow: 1.4;
-  }
-
-  .menu-col:hover .menu-col-photo,
-  .menu-col:focus-visible .menu-col-photo {
-    opacity: 0.25;
-  }
-}
-
 /* Below 1024px: four full-width rows, the name horizontal, still masked in. */
 @media (max-width: 1023.98px) {
   .menu-columns {
@@ -485,8 +575,11 @@ h3 {
   }
 
   .menu-col + .menu-col {
-    border-top: 1px solid rgb(231 215 195 / 40%);
-    border-left: 0;
+    box-shadow: inset 0 1px 0 var(--color-umber);
+  }
+
+  .menu-col-photo {
+    display: none;
   }
 
   /* Rows stack downward: each one drags its sheet below it. */
@@ -519,7 +612,7 @@ h3 {
 
 .site-footer {
   padding: 4.5rem var(--gutter) calc(2rem + env(safe-area-inset-bottom));
-  border-top: 1px solid rgb(92 64 51 / 70%);
+  border-top: 1px solid rgb(17 17 17 / 70%);
   background: var(--color-soil);
   color: var(--color-paper-deep);
 }
@@ -565,7 +658,7 @@ h3 {
   gap: 1rem 2rem;
   margin-top: 3rem;
   padding-top: 1.5rem;
-  border-top: 1px solid rgb(92 64 51 / 55%);
+  border-top: 1px solid rgb(17 17 17 / 55%);
   font-size: 0.85rem;
 }
 
@@ -590,8 +683,9 @@ h3 {
    section, the last thing on the page. */
 .contact-footer {
   margin: 5rem calc(-1 * var(--gutter)) 0;
+  background: var(--color-ground);
   padding: 2rem var(--gutter) calc(1.5rem + env(safe-area-inset-bottom));
-  border-top: 1px solid rgb(231 215 195 / 45%);
+  border-top: 1px solid var(--color-umber);
 }
 
 .contact-footer .site-footer-logo .wordmark-mark {
@@ -701,7 +795,7 @@ main {
   padding: 0.5rem;
   border-radius: 6px;
   background: var(--color-ink);
-  color: var(--color-paper);
+  color: var(--color-white);
   text-decoration: none;
 }
 
@@ -840,7 +934,7 @@ html.hero-in .title-cols .title-col {
   animation-timing-function: var(--ease-out);
 }
 
-/* The language switch reloads the page: it first fades to the black ground (i18n.ts). */
+/* The language switch reloads the page: it first fades to the cream ground (i18n.ts). */
 html.is-leaving body {
   opacity: 0;
   transition: opacity var(--dur-fast) var(--ease-out);
@@ -1208,7 +1302,11 @@ html.is-leaving body {
   height: 100vh;
   height: max(34rem, 100svh);
   overflow: hidden;
-  color: var(--color-paper);
+  color: var(--color-on-photo);
+}
+
+.frame-picture .label-link {
+  color: var(--color-on-photo);
 }
 
 .frame-photo {
@@ -1230,9 +1328,9 @@ html.is-leaving body {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 60% 45% at 50% 50%, rgb(26 18 14 / 50%), rgb(26 18 14 / 0%)),
-    linear-gradient(to bottom, rgb(26 18 14 / 70%) 0%, rgb(26 18 14 / 0%) 22%, rgb(26 18 14 / 0%) 70%, rgb(26 18 14 / 80%) 100%),
-    linear-gradient(to right, rgb(26 18 14 / 55%) 0%, rgb(26 18 14 / 0%) 24%, rgb(26 18 14 / 0%) 76%, rgb(26 18 14 / 55%) 100%);
+    radial-gradient(ellipse 60% 45% at 50% 50%, rgb(0 0 0 / 50%), rgb(0 0 0 / 0%)),
+    linear-gradient(to bottom, rgb(0 0 0 / 70%) 0%, rgb(0 0 0 / 0%) 22%, rgb(0 0 0 / 0%) 70%, rgb(0 0 0 / 80%) 100%),
+    linear-gradient(to right, rgb(0 0 0 / 55%) 0%, rgb(0 0 0 / 0%) 24%, rgb(0 0 0 / 0%) 76%, rgb(0 0 0 / 55%) 100%);
 }
 
 /* Menu and Contact at the top of the hero (the page has no other header). */
@@ -1244,6 +1342,27 @@ html.is-leaving body {
   align-items: center;
   justify-content: space-between;
   padding: calc(env(safe-area-inset-top) + 0.5rem) var(--gutter) 0;
+}
+
+/* Every other section carries the same bar at its own top (story.ts sectionTop): absolute in its
+   panel, never fixed or sticky, so it arrives and leaves with its section. On the ground it is
+   black (.label-link); over the hero photograph it is white (.frame-picture .label-link). It is
+   always there: no fade. */
+:root {
+  --bar-h: calc(env(safe-area-inset-top) + 3.5rem);
+}
+
+.run-panel {
+  position: relative;
+}
+
+/* Phones and tablets: the section's own heading starts under its bar. */
+.chapter-page {
+  padding-top: var(--bar-h);
+}
+
+html.run-on .chapter-page {
+  padding-top: 0;
 }
 
 /* The name, centred, the signature directly under it, then the catering line. */
@@ -1269,7 +1388,8 @@ html.is-leaving body {
   text-align: center;
   color: var(--color-paper);
   white-space: nowrap;
-  text-shadow: 0 0 2.5rem rgb(26 18 14 / 45%);
+  text-shadow: 0 0 2.5rem rgb(0 0 0 / 45%);
+  color: var(--color-on-photo);
 }
 
 /* The signature: in the file it is black strokes on a transparent ground. Inverted to light
@@ -1290,12 +1410,12 @@ html.is-leaving body {
   margin: 0.75rem 0 0;
   font-size: 0.78rem;
   font-weight: 500;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.1em;
   line-height: 1.7;
   text-align: center;
   text-transform: uppercase;
-  color: var(--color-paper);
-  text-shadow: 0 0 1.5rem rgb(26 18 14 / 60%);
+  color: var(--color-on-photo);
+  text-shadow: 0 0 1.5rem rgb(0 0 0 / 60%);
 }
 
 .frame-copy {
@@ -1308,7 +1428,7 @@ html.is-leaving body {
   font-size: 0.66rem;
   letter-spacing: 0.12em;
   text-align: center;
-  color: var(--color-paper-deep);
+  color: rgb(255 255 255 / 80%);
 }
 
 @media (min-width: 1024px) {
@@ -1348,7 +1468,10 @@ html.is-leaving body {
   border-bottom: 1px solid var(--color-umber);
   color: var(--color-paper-deep);
   text-decoration: none;
-  transition: color var(--dur-fast) var(--ease-out);
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .index-row:hover,
@@ -1374,39 +1497,43 @@ html.is-leaving body {
   gap: 0.55rem;
   font-size: 0.72rem;
   font-weight: 500;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.1em;
   color: var(--color-brass);
 }
 
 .index-square {
   width: 0.4rem;
   height: 0.4rem;
-  background: var(--color-paper);
+  background: var(--color-black);
 }
 
-/* Phones and tablets: the list under the name, on the hero's dark ground. */
-.index--hero {
-  padding: 1.5rem var(--gutter) 3rem;
-  background: var(--color-soil);
-}
-
-/* The one preview on the page: fixed, so it can leave the list. */
-.index-preview {
+/* The chapter photo that follows the mouse over a chapter name (image-reveal.ts): one on the
+   page, above the menu, square-cornered, with the chapter's brand colour as a thin inner edge.
+   Only transform (the spring, from JS) and opacity change. */
+.image-reveal {
   position: fixed;
   top: 0;
   left: 0;
-  z-index: 70;
+  z-index: 90;
   width: 300px;
   height: 220px;
   object-fit: cover;
-  border-radius: 6px;
+  outline: 2px solid var(--reveal-edge, transparent);
+  outline-offset: -2px;
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--dur) var(--ease-out);
+  transition: opacity 200ms ease-in-out;
+  will-change: transform, opacity;
 }
 
-.index-preview.is-visible {
+.image-reveal.is-visible {
   opacity: 1;
+}
+
+/* Phones and tablets: the list under the name. */
+.index--hero {
+  padding: 1.5rem var(--gutter) 3rem;
+  background: var(--color-soil);
 }
 
 @media (min-width: 1024px) {
@@ -1427,6 +1554,11 @@ html.is-leaving body {
   padding: 0;
 }
 
+/* Every chapter sits on the one ground. */
+.chapter-page {
+  background: var(--color-ground);
+}
+
 /* A chapter's spine. Phones, tablets, reduced motion: a horizontal line opening the section,
    the name on the left, the number and square on the right. */
 .chapter-spine {
@@ -1436,7 +1568,7 @@ html.is-leaving body {
   gap: 1rem;
   padding: 1.1rem var(--gutter);
   border-bottom: 1px solid var(--color-umber);
-  background: #fff;
+  background: var(--color-ground);
   color: var(--color-ink);
   text-decoration: none;
 }
@@ -1463,12 +1595,12 @@ html.is-leaving body {
   gap: 0.55rem;
   font-size: 0.72rem;
   font-weight: 500;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.1em;
   color: var(--color-brass);
 }
 
 .chapter-spine .index-square {
-  background: var(--color-ink);
+  background: var(--color-black);
 }
 
 .chapter--why {
@@ -1515,6 +1647,12 @@ html.run-on .run-track {
   will-change: transform;
 }
 
+/* A sideways swipe at either end of the run is not the browser's back or forward. */
+html.run-on,
+html.run-on body {
+  overscroll-behavior-x: none;
+}
+
 /* Each panel is the width of the screen and has no side padding: its background and full-bleed
    photographs run from edge to edge, under the title columns. Only its content is inset, by the
    titles that stand over it when it is open (title-columns.ts): --inset-left for its own title
@@ -1544,8 +1682,11 @@ html.run-on :is(.frame-name, .frame-copy) {
   right: var(--inset-right);
 }
 
+/* Every section's Menu + Contact bar spans only the panel's content area, never under the title
+   columns: the same insets as the text below it. */
 html.run-on .frame-top {
   padding-right: calc(var(--inset-right) + var(--gutter));
+  padding-left: calc(var(--inset-left) + var(--gutter));
 }
 
 /* The names are on the fixed title columns: no heading inside the pages. */
@@ -1563,7 +1704,7 @@ html.run-on .run-panel.chapter--contact {
   padding: 0;
   overflow: hidden auto;
   overscroll-behavior: contain;
-  background: var(--color-paper);
+  background: var(--color-ground);
 }
 
 html.run-on .chapter--contact > .chapter-head {
@@ -1634,7 +1775,7 @@ html.run-on .contact-card {
   column-gap: clamp(3rem, 6vw, 7rem);
   max-width: none;
   margin: 0;
-  padding: clamp(2rem, 6vh, 4rem) calc(var(--inset-right) + var(--page-side)) clamp(2rem, 6vh, 4rem)
+  padding: max(clamp(2rem, 6vh, 4rem), var(--bar-h)) calc(var(--inset-right) + var(--page-side)) clamp(2rem, 6vh, 4rem)
     calc(var(--inset-left) + var(--page-side));
   box-shadow: none;
 }
@@ -1717,16 +1858,14 @@ html.run-on .contact-form .send-button {
 }
 
 /* The four title columns (title-columns.ts): one fixed layer above the run, desktop run only.
-   Each column's box is its open width from the start (--col-open) and is moved only by the
-   transform the run writes; closed, a clip-path shows just its strip (--col wide) at the visible
-   edge: the right edge on the right stack, the left edge on the left stack. The sneak look opens
-   the clip to nothing, so no width or margin ever changes and nothing else moves. */
+   Each column is just its strip (--col wide), moved only by the transform the run writes. With
+   a mouse in the hero, the chapter's photo follows the pointer (image-reveal.ts); otherwise the
+   columns have no hover effect. */
 .title-cols {
   display: none;
 }
 
 html.run-on .title-cols {
-  --col-open: 16rem;
   position: fixed;
   inset: 0;
   z-index: 40;
@@ -1740,43 +1879,25 @@ html.run-on .title-cols {
   top: 0;
   bottom: 0;
   left: 0;
-  width: var(--col-open);
-  overflow: hidden;
-  background: var(--color-soil);
+  width: var(--col);
+  background: var(--color-ground);
   color: var(--color-paper-deep);
   text-decoration: none;
   pointer-events: auto;
   will-change: transform;
-  clip-path: inset(0 0 0 calc(100% - var(--col)));
-  transition: color var(--dur-fast) var(--ease-out);
 }
 
-.title-col.is-left {
-  clip-path: inset(0 calc(100% - var(--col)) 0 0);
-}
-
-/* The clip animates only once the run rests (the layer is .is-still): a column that changes
-   stack mid-crossing swaps its clip in the same frame as its box, with no transition. */
-.title-cols.is-still .title-col {
-  transition:
-    clip-path var(--dur) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
-}
-
-.title-col.is-peek,
-.title-col:focus-visible {
-  z-index: 1;
-  clip-path: inset(0);
-  color: var(--color-paper);
-}
-
-/* The open chapter's column. */
+/* The open chapter's column: full black against the others' 72%. */
 .title-col.is-current {
   color: var(--color-paper);
 }
 
-/* The strip: what a closed column shows, at the box's visible edge. One cream hairline on the
-   side that faces the content (left on the right stack, right on the left stack), so two
+/* Keyboard focus: the site's outline, inside the column (the layer clips what overflows). */
+.title-col:focus-visible {
+  outline-offset: -3px;
+}
+
+/* The strip, the whole column. One black hairline on the side that faces the content (left on the right stack, right on the left stack), so two
    neighbours always share a single line and the page's edge gets one too. */
 .title-col-strip {
   position: absolute;
@@ -1791,13 +1912,14 @@ html.run-on .title-cols {
   gap: 1.5rem;
   width: var(--col);
   padding: 2rem 0;
-  border-left: 1px solid rgb(231 215 195 / 45%);
+  border-left: 1px solid var(--color-umber);
+  background-color: var(--color-ground);
 }
 
 .title-col.is-left .title-col-strip {
   right: auto;
   left: 0;
-  border-right: 1px solid rgb(231 215 195 / 45%);
+  border-right: 1px solid var(--color-umber);
   border-left: 0;
 }
 
@@ -1806,6 +1928,9 @@ html.run-on .title-cols {
   font-family: var(--font-title);
   font-size: 2.25rem;
   font-weight: 700;
+  /* The same thickening as the menu's name (in em), so the name grows into it as one object. */
+  -webkit-text-stroke: 0.03em currentColor;
+  paint-order: stroke fill;
   line-height: 1;
   white-space: nowrap;
   writing-mode: vertical-rl;
@@ -1823,52 +1948,8 @@ html.run-on .title-cols {
   gap: 0.55rem;
   font-size: 0.72rem;
   font-weight: 500;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.1em;
   color: var(--color-brass);
-}
-
-/* The sneak look: the chapter's photograph under a dark wash, and its sentence, laid out at the
-   open width from the start. */
-.title-col-peek {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transition: opacity var(--dur) var(--ease-out);
-}
-
-.title-col.is-peek .title-col-peek,
-.title-col:focus-visible .title-col-peek {
-  opacity: 1;
-}
-
-.title-col-peek img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.title-col-peek::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to bottom, rgb(26 18 14 / 78%), rgb(26 18 14 / 50%) 45%, rgb(26 18 14 / 82%));
-}
-
-.title-col-line {
-  position: absolute;
-  top: 2rem;
-  left: 1.5rem;
-  z-index: 1;
-  width: calc(var(--col-open) - var(--col) - 3rem);
-  font-size: 0.82rem;
-  line-height: 1.5;
-  color: var(--color-paper);
-}
-
-.title-col.is-left .title-col-line {
-  left: calc(var(--col) + 1.5rem);
 }
 
 
@@ -1876,7 +1957,8 @@ html.run-on .chapter-main {
   flex: 1;
   min-width: 0;
   height: 100%;
-  padding: 3.5rem calc(var(--inset-right) + var(--page-side)) 3.5rem calc(var(--inset-left) + var(--page-side));
+  /* The top clears the section's Menu + Contact bar. */
+  padding: max(3.5rem, var(--bar-h)) calc(var(--inset-right) + var(--page-side)) 3.5rem calc(var(--inset-left) + var(--page-side));
 }
 
 html.run-on .chapter-main.chapter--who {
@@ -1898,7 +1980,7 @@ html.run-on .why-photo img {
 html.run-on .chapter-content--page {
   --page-pad: clamp(2rem, 5vw, 5rem);
   height: 100%;
-  padding: var(--page-pad) calc(var(--inset-right) + var(--page-pad)) var(--page-pad) calc(var(--inset-left) + var(--page-pad));
+  padding: max(var(--page-pad), var(--bar-h)) calc(var(--inset-right) + var(--page-pad)) var(--page-pad) calc(var(--inset-left) + var(--page-pad));
 }
 
 html.run-on .page-photo {
@@ -1986,7 +2068,7 @@ html.run-on .chapter--how .plate--small img {
   gap: clamp(2rem, 4vw, 4.5rem);
   max-width: none;
   padding: clamp(2rem, 5vw, 5rem);
-  background: var(--color-paper);
+  background: var(--color-ground);
   color: var(--color-ink);
 }
 
@@ -2026,7 +2108,7 @@ html.run-on .chapter--how .plate--small img {
   font-family: var(--font-body);
   font-size: 0.8rem;
   font-weight: 500;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   text-decoration: underline;
   text-underline-offset: 0.35em;
@@ -2034,7 +2116,7 @@ html.run-on .chapter--how .plate--small img {
 }
 
 .page-link:focus-visible {
-  outline-color: var(--color-umber);
+  outline-color: var(--color-black);
 }
 
 @media (min-width: 768px) {
@@ -2087,9 +2169,9 @@ html.run-on .chapter--how .plate--small img {
   max-width: 52rem;
   margin: 0 auto;
   padding: clamp(2rem, 6vw, 4.5rem) clamp(1.25rem, 6vw, 4.5rem);
-  background: var(--color-paper);
+  background: var(--color-ground);
   color: var(--color-ink);
-  box-shadow: 0 30px 80px rgb(0 0 0 / 40%);
+  box-shadow: 0 30px 80px rgb(17 17 17 / 10%);
 }
 
 .contact-card .chapter-title {
@@ -2212,7 +2294,7 @@ html.has-reveals [data-reveal='photo'].is-visible figcaption {
   width: 100%;
   padding: 10px 10px 10px 5px;
   border: none;
-  border-bottom: 1px solid var(--color-umber);
+  border-bottom: 1px solid rgb(17 17 17 / 35%);
   border-radius: 0;
   background: transparent;
   color: var(--color-ink);
@@ -2240,7 +2322,7 @@ html.has-reveals [data-reveal='photo'].is-visible figcaption {
   position: absolute;
   top: 10px;
   left: 5px;
-  color: var(--color-umber);
+  color: var(--color-paper-deep);
   font-size: 18px;
   font-weight: 400;
   pointer-events: none;
@@ -2258,7 +2340,7 @@ html.has-reveals [data-reveal='photo'].is-visible figcaption {
 .field-control :is(input, select, textarea):focus ~ label,
 .field-control :is(input, textarea):not(:placeholder-shown):valid ~ label,
 .field-control select:valid ~ label {
-  color: var(--color-umber);
+  color: var(--color-black);
 }
 
 .field-bar {
@@ -2274,7 +2356,7 @@ html.has-reveals [data-reveal='photo'].is-visible figcaption {
   bottom: 1px;
   width: 0;
   height: 2px;
-  background: var(--color-umber);
+  background: var(--color-black);
   transition: all var(--dur-fast) var(--ease-out);
 }
 
@@ -2307,7 +2389,7 @@ html.has-reveals [data-reveal='photo'].is-visible figcaption {
 
 @keyframes input-highlighter {
   from {
-    background: var(--color-umber);
+    background: var(--color-black);
   }
   to {
     width: 0;
@@ -2327,7 +2409,7 @@ html.has-reveals [data-reveal='photo'].is-visible figcaption {
 
 .field-hint {
   margin: -2.25rem 0 2.75rem 5px;
-  color: var(--color-umber);
+  color: var(--color-paper-deep);
   font-size: 0.875rem;
 }
 
@@ -2349,19 +2431,20 @@ html.has-reveals [data-reveal='photo'].is-visible figcaption {
   width: 1.25rem;
   height: 1.25rem;
   margin: 0.15rem 0 0;
-  accent-color: var(--color-umber);
+  accent-color: var(--color-black);
 }
 
 .field-checkbox input:focus-visible {
-  outline: 2px solid var(--color-umber);
+  outline: 2px solid var(--color-black);
   outline-offset: 3px;
 }
 
 /* Send button */
 .send-button {
   --radius: 0px;
-  --neutral-1: var(--color-bark);
-  --neutral-2: var(--color-soil);
+  --neutral-1: #2a2a2a;
+  --neutral-2: var(--color-black);
+  --primary: var(--color-white);
 
   position: relative;
   display: flex;
@@ -2375,17 +2458,17 @@ html.has-reveals [data-reveal='photo'].is-visible figcaption {
   border: none;
   border-radius: var(--radius);
   background: transparent;
-  color: var(--color-paper);
+  color: var(--color-white);
   font-family: var(--font-body);
   font-size: 0.85rem;
   font-weight: 500;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   cursor: pointer;
 }
 
 .send-button:focus-visible {
-  outline: 2px solid var(--color-umber);
+  outline: 2px solid var(--color-black);
   outline-offset: 4px;
 }
 
@@ -2462,7 +2545,7 @@ html.has-reveals [data-reveal='photo'].is-visible figcaption {
   left: -5px;
   width: 0;
   height: 2px;
-  background: linear-gradient(to right, transparent, rgb(231 215 195 / 55%));
+  background: linear-gradient(to right, transparent, rgb(255 255 255 / 55%));
 }
 
 .send-state--sent {
@@ -2645,7 +2728,7 @@ html.has-reveals [data-reveal='photo'].is-visible figcaption {
   margin: 1.5rem 0 2rem;
   padding: 1rem 1.25rem;
   border-left: 2px solid var(--color-brass);
-  background: rgb(28 20 16 / 5%);
+  background: rgb(17 17 17 / 5%);
 }
 
 .contact-confirm-details dt {
@@ -2653,7 +2736,7 @@ html.has-reveals [data-reveal='photo'].is-visible figcaption {
   font-weight: 500;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--color-umber);
+  color: var(--color-paper-deep);
 }
 
 .contact-confirm-details dd {
@@ -2671,7 +2754,7 @@ html.has-reveals [data-reveal='photo'].is-visible figcaption {
   color: var(--color-ink);
   font-size: 0.8rem;
   font-weight: 500;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   cursor: pointer;
   transition:
@@ -2682,11 +2765,11 @@ html.has-reveals [data-reveal='photo'].is-visible figcaption {
 .contact-edit:hover,
 .contact-edit:focus-visible {
   background: var(--color-ink);
-  color: var(--color-paper);
+  color: var(--color-white);
 }
 
 .contact-edit:focus-visible {
-  outline: 2px solid var(--color-umber);
+  outline: 2px solid var(--color-black);
   outline-offset: 3px;
 }
 
@@ -2725,7 +2808,7 @@ html.has-reveals [data-reveal='photo'].is-visible figcaption {
   margin: 0.75rem 0 0;
   font-size: 0.9rem;
   font-weight: 500;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--color-brass);
 }
@@ -2747,7 +2830,7 @@ html.has-reveals [data-reveal='photo'].is-visible figcaption {
   color: var(--color-paper);
   font-size: 0.8rem;
   font-weight: 500;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   cursor: pointer;
   transition:
@@ -2757,8 +2840,8 @@ html.has-reveals [data-reveal='photo'].is-visible figcaption {
 
 .lang-prompt-options button:hover,
 .lang-prompt-options button:focus-visible {
-  background: var(--color-paper);
-  color: var(--color-ink);
+  background: var(--color-black);
+  color: var(--color-white);
 }
 
 .lang-prompt-options button:focus-visible {
@@ -2776,10 +2859,28 @@ html.has-reveals [data-reveal='photo'].is-visible figcaption {
 
 /* Reduced motion: no Lenis, no pin, no reveals; the form keeps its states without flight. */
 @media (prefers-reduced-motion: reduce) {
-  /* The menu is there at once: no slide, no mask, no widening. */
+  /* The menu cross-fades in and out (200ms): no slide, no mask, no widening. A column's photo
+     fades in place, without the uncovering. */
+  .menu-col-photo {
+    clip-path: none;
+    transition: opacity var(--dur-fast) var(--ease-out);
+  }
+
+  .menu {
+    opacity: 0;
+    transition: opacity 0.2s linear;
+  }
+
+  .menu.is-open {
+    opacity: 1;
+  }
+
   .menu .menu-col,
+  .title-col-strip,
+  .title-col-word,
+  .index-row,
+  .index-label,
   .menu .menu-col-word,
-  .menu .menu-col-photo,
   .menu .menu-extra {
     transition: none !important;
   }
